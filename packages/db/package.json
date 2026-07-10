@@ -10,7 +10,6 @@
     "generate": "dotenv -e ../../.env -- prisma generate",
     "migrate": "dotenv -e ../../.env -- prisma migrate deploy",
     "migrate:dev": "dotenv -e ../../.env -- prisma migrate dev",
-    "seed:roles": "dotenv -e ../../.env -- prisma db execute --file seeds/roles.sql --schema schema.prisma",
     "studio": "dotenv -e ../../.env -- prisma studio",
     "lint": "echo \"(db) no lint\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",

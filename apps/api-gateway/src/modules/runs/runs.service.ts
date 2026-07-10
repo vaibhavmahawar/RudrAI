@@ -49,7 +49,6 @@ export interface RunStepDto {
   sequence: number;
   title: string;
   status: StepStatus;
-  promptId: string | null;
   input: unknown;
   output: unknown;
   reasoningSummary: string | null;
@@ -180,7 +179,6 @@ function toStepDto(s: RunStep): RunStepDto {
     sequence: s.sequence,
     title: s.title,
     status: s.status,
-    promptId: s.promptId,
     input: s.input ?? null,
     output: s.output ?? null,
     reasoningSummary: s.reasoningSummary,
