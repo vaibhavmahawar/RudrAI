@@ -25,8 +25,6 @@ export type StartRunRequest = z.input<typeof startRunSchema>;
 export const approvalDecisionSchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
   reason: z.string().trim().max(2000).optional(),
-  /** Optional stack override chosen at the stack-approval gate; falls back to the proposed stack. */
-  stack: z.string().trim().min(1).max(64).optional(),
 });
 
 export type ApprovalDecisionRequest = z.infer<typeof approvalDecisionSchema>;

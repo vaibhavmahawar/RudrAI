@@ -8,8 +8,6 @@ import type { PrismaClient } from "@rudra/db";
 import type { Env } from "./config/env.js";
 import type { AiEngineClient } from "./lib/ai-engine.client.js";
 import { HttpAiEngineClient } from "./lib/ai-engine.client.js";
-import { GraphCache } from "./lib/graph-cache.js";
-import type { GitHubClient } from "./lib/github.js";
 import { registerErrorHandler } from "./plugins/error-handler.js";
 import { registerSecurityHeaders } from "./plugins/security-headers.js";
 import { registerPerfBudget } from "./plugins/perf-budget.js";
@@ -19,17 +17,10 @@ import { registerSession } from "./plugins/session.js";
 import { registerAuthRoutes } from "./modules/auth/auth.routes.js";
 import { registerOrganizationRoutes } from "./modules/organizations/organizations.routes.js";
 import { registerProjectRoutes } from "./modules/projects/projects.routes.js";
-import { registerRepositoryRoutes } from "./modules/repositories/repositories.routes.js";
-import { registerIntegrationRoutes } from "./modules/integrations/integrations.routes.js";
-import { registerPromptRoutes } from "./modules/prompts/prompts.routes.js";
 import { registerConversationRoutes } from "./modules/conversations/conversations.routes.js";
 import { registerRunRoutes } from "./modules/runs/runs.routes.js";
-import { registerMemoryRoutes } from "./modules/memory/memory.routes.js";
 import { registerToolCallRoutes } from "./modules/tool-calls/tool-calls.routes.js";
 import { registerEventsRoutes } from "./modules/events/events.routes.js";
-import { registerEvaluationRoutes } from "./modules/evaluations/evaluations.routes.js";
-import { registerGraphRoutes } from "./modules/graph/graph.routes.js";
-import { registerDashboardRoutes } from "./modules/dashboard/dashboard.routes.js";
 import { registerPreviewRoutes } from "./modules/preview/preview.routes.js";
 import { registerStackRoutes } from "./modules/stacks/stacks.routes.js";
 
@@ -37,8 +28,6 @@ import { registerStackRoutes } from "./modules/stacks/stacks.routes.js";
 export interface AppDeps {
   redis?: Redis;
   prisma?: PrismaClient;
-  /** Outbound GitHub client for repository validation; real in server.ts, fake in tests. */
-  github?: GitHubClient;
   /** Client for the ai-engine internal seam; defaults to the real HTTP client from env. */
   aiEngine?: AiEngineClient;
 }
@@ -85,7 +74,6 @@ export function buildApp(env: Env, deps: AppDeps = {}): FastifyInstance {
 
   const aiEngine: AiEngineClient =
     deps.aiEngine ?? new HttpAiEngineClient(env.AI_ENGINE_URL, env.INTERNAL_TOKEN);
-  const graphCache = new GraphCache(redis, log);
 
   app.get("/health", async () => ({ status: "ok", service: "api-gateway" }));
 
@@ -104,17 +92,10 @@ export function buildApp(env: Env, deps: AppDeps = {}): FastifyInstance {
   registerAuthRoutes(app, env, log);
   registerOrganizationRoutes(app, env, log);
   registerProjectRoutes(app, env, log);
-  registerRepositoryRoutes(app, env, log, deps.github, aiEngine, graphCache);
-  registerIntegrationRoutes(app, env, log);
-  registerPromptRoutes(app, env, log, aiEngine);
   registerConversationRoutes(app, env, log);
   registerRunRoutes(app, env, log, aiEngine);
-  registerMemoryRoutes(app, env, log, aiEngine);
   registerToolCallRoutes(app, env);
   registerEventsRoutes(app, env);
-  registerEvaluationRoutes(app, env, log, aiEngine);
-  registerGraphRoutes(app, env, aiEngine, graphCache);
-  registerDashboardRoutes(app, env);
   registerPreviewRoutes(app, env, log);
   registerStackRoutes(app, env, aiEngine);
 

@@ -84,14 +84,6 @@ export class RunsRepository {
     });
   }
 
-  /** Persist the target stack chosen at the stack-approval gate before building begins. */
-  setStack(runId: string, stack: string): Promise<Run> {
-    return this.prisma.run.update({
-      where: { id: runId },
-      data: { stack },
-    });
-  }
-
   createStep(data: CreateStepData): Promise<RunStep> {
     return this.prisma.runStep.create({
       data: {

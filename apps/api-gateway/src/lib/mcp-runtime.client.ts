@@ -28,13 +28,6 @@ export interface PreviewInfo {
 
 export type PreviewStatus = PreviewInfo | { status: "stopped" };
 
-/** Result of loading a running preview in a headless browser (see mcp-runtime preview/verify). */
-export interface RuntimeVerifyResult {
-  ok: boolean;
-  errors: string[];
-  verified: boolean;
-}
-
 /** No workspace exists on disk for the run (it produced no files / predates run isolation). */
 export interface PreviewNoWorkspace {
   status: "not_found";
@@ -88,11 +81,6 @@ export interface McpRuntimeClient {
   getPreview(projectId: string, runId: string): Promise<PreviewStatus | null>;
   /** Stop the preview; returns whether one was running, or null if the runtime is unreachable. */
   stopPreview(projectId: string, runId: string): Promise<{ stopped: boolean } | null>;
-  /**
-   * Load a running preview in a headless browser and report real runtime errors. `verified: false`
-   * ⇒ couldn't check (no browser); `null` ⇒ runtime unreachable. Both are non-blocking.
-   */
-  verifyPreview(projectId: string, runId: string): Promise<RuntimeVerifyResult | null>;
   /** Download the run's generated source as a zip archive. */
   downloadArchive(projectId: string, runId: string): Promise<ArchiveResult>;
   /** Publish the run's generated project to a fresh GitHub repo. */
@@ -166,26 +154,6 @@ export class HttpMcpRuntimeClient implements McpRuntimeClient {
 
   async stopPreview(projectId: string, runId: string): Promise<{ stopped: boolean } | null> {
     return this.post<{ stopped: boolean }>("/internal/preview/stop", { projectId, runId });
-  }
-
-  async verifyPreview(projectId: string, runId: string): Promise<RuntimeVerifyResult | null> {
-    // Headless-browser launch + navigation + settle can take a while; allow more than a control call.
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.max(this.timeoutMs, 45000));
-    try {
-      const res = await this.fetchImpl(this.url("/internal/preview/verify"), {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-internal-token": this.internalToken },
-        body: JSON.stringify({ projectId, runId }),
-        signal: controller.signal,
-      });
-      if (!res.ok) return null;
-      return (await res.json()) as RuntimeVerifyResult;
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
   }
 
   async downloadArchive(projectId: string, runId: string): Promise<ArchiveResult> {

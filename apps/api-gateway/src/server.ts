@@ -1,9 +1,8 @@
 import { buildApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
-import { HttpGitHubClient } from "./lib/github.js";
 
 const env = loadEnv();
-const app = buildApp(env, { github: new HttpGitHubClient() });
+const app = buildApp(env);
 
 app
   .listen({ port: env.API_GATEWAY_PORT, host: "0.0.0.0" })

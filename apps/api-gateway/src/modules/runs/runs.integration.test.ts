@@ -76,9 +76,6 @@ const fakeAiEngine: AiEngineClient = {
   async listStacks() {
     return null;
   },
-  async classifyStack() {
-    return null;
-  },
   async judge() {
     return null;
   },

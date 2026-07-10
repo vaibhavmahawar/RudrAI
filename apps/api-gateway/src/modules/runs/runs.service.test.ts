@@ -13,11 +13,7 @@ import {
 import { EventType } from "@rudra/events";
 import { createLogger, ErrorCode } from "@rudra/shared";
 import type { AgentStepInput, AgentStepResult, AiEngineClient } from "../../lib/ai-engine.client.js";
-import type {
-  McpRuntimeClient,
-  PreviewInfo,
-  RuntimeVerifyResult,
-} from "../../lib/mcp-runtime.client.js";
+import type { McpRuntimeClient, PreviewInfo } from "../../lib/mcp-runtime.client.js";
 import type { EmitInput, EventsEmitter } from "../../lib/events.js";
 import { RunsService } from "./runs.service.js";
 import type { RunsRepository } from "./runs.repository.js";
@@ -79,12 +75,6 @@ function fakeRepo(f: Fakes): RunsRepository {
     async setStatus(runId, status, times) {
       const run = f.runs.get(runId)!;
       const next = { ...run, status, ...times } as Run;
-      f.runs.set(runId, next);
-      return next;
-    },
-    async setStack(runId, stack) {
-      const run = f.runs.get(runId)!;
-      const next = { ...run, stack } as Run;
       f.runs.set(runId, next);
       return next;
     },
@@ -249,9 +239,6 @@ function fakeAiEngine(opts: EngineOpts = {}): AiEngineClient {
       return null;
     },
     async listStacks() {
-      return null;
-    },
-    async classifyStack() {
       return null;
     },
     async judge() {
@@ -505,134 +492,6 @@ function runningPreview(): PreviewInfo {
     startedAt: new Date().toISOString(),
   };
 }
-
-/** Fake runtime whose preview always boots; `verdicts` is the sequence returned by verifyPreview. */
-function fakeRuntime(verdicts: RuntimeVerifyResult[]): { runtime: McpRuntimeClient; fixerCalls: () => number } {
-  let i = 0;
-  const runtime: McpRuntimeClient = {
-    async seedWorkspace() {
-      return { seeded: true, fileCount: 5 };
-    },
-    async startPreview() {
-      return runningPreview();
-    },
-    async getPreview() {
-      return runningPreview();
-    },
-    async stopPreview() {
-      return { stopped: true };
-    },
-    async downloadArchive() {
-      return null;
-    },
-    async pushToGitHub() {
-      return null;
-    },
-    async verifyPreview() {
-      return verdicts[Math.min(i++, verdicts.length - 1)] ?? { ok: true, errors: [], verified: true };
-    },
-  };
-  return { runtime, fixerCalls: () => i };
-}
-
-describe("RunsService runtime verification", () => {
-  it("runs the Fixer when the preview boots but has browser runtime errors, then completes", async () => {
-    const f = new Fakes();
-    const { runtime } = fakeRuntime([
-      { ok: false, errors: ["Request failed: GET https://api/x (net::ERR)"], verified: true },
-      { ok: true, errors: [], verified: true },
-    ]);
-    const service = new RunsService(
-      fakeRepo(f),
-      {} as unknown as PrismaClient,
-      fakeEvents(f),
-      fakeAiEngine(),
-      log,
-      "mock",
-      runtime,
-    );
-    const run = f.makeRun({ stack: "react_vite" });
-    await service.executeRun(run.id);
-
-    expect(f.runs.get(run.id)!.status).toBe(RunStatus.COMPLETED);
-    // A Fixer repair step ran in response to the runtime error.
-    expect(f.steps.some((s) => s.title.startsWith("Repair startup failure"))).toBe(true);
-  });
-
-  it("does not run the Fixer when the preview verifies clean", async () => {
-    const f = new Fakes();
-    const { runtime } = fakeRuntime([{ ok: true, errors: [], verified: true }]);
-    const service = new RunsService(
-      fakeRepo(f),
-      {} as unknown as PrismaClient,
-      fakeEvents(f),
-      fakeAiEngine(),
-      log,
-      "mock",
-      runtime,
-    );
-    const run = f.makeRun({ stack: "react_vite" });
-    await service.executeRun(run.id);
-
-    expect(f.runs.get(run.id)!.status).toBe(RunStatus.COMPLETED);
-    expect(f.steps.some((s) => s.title.startsWith("Repair startup failure"))).toBe(false);
-  });
-});
-
-describe("RunsService stack↔plan coherence", () => {
-  it("adds BACKEND for a full-stack stack so the seeded server/ is actually built", async () => {
-    const { f, service } = setupWithAuth(); // default plan = [ARCHITECT, BACKEND]
-    const run = f.makeRun({ stack: "react_express" });
-    await service.executeRun(run.id, undefined, true);
-
-    // The gate's snapshot already reflects the proposed (here, the run's) stack.
-    expect((f.approvals[0]!.payload as { plan: { roleType: RoleType }[] }).plan.map((s) => s.roleType))
-      .toEqual([RoleType.ARCHITECT, RoleType.BACKEND, RoleType.FRONTEND]);
-
-    await service.decideApproval("user1", f.approvals[0]!.id, { decision: "APPROVED" });
-    await waitUntil(() => f.runs.get(run.id)!.status === RunStatus.COMPLETED);
-    expect(stepRoles(f)).toEqual([
-      RoleType.PLANNER,
-      RoleType.ARCHITECT,
-      RoleType.BACKEND,
-      RoleType.FRONTEND,
-    ]);
-  });
-
-  it("drops BACKEND for a client-only stack (no dead server work)", async () => {
-    const { f, service } = setupWithAuth({
-      plan: [
-        { roleType: RoleType.ARCHITECT, title: "Design" },
-        { roleType: RoleType.BACKEND, title: "Implement" },
-      ],
-    });
-    const run = f.makeRun({ stack: "react_vite" });
-    await service.executeRun(run.id, undefined, true);
-    await service.decideApproval("user1", f.approvals[0]!.id, { decision: "APPROVED" });
-    await waitUntil(() => f.runs.get(run.id)!.status === RunStatus.COMPLETED);
-
-    expect(stepRoles(f)).toEqual([RoleType.PLANNER, RoleType.ARCHITECT, RoleType.FRONTEND]);
-  });
-
-  it("reconciles to the stack the reviewer overrides to at the gate", async () => {
-    const { f, service } = setupWithAuth();
-    const run = f.makeRun({ stack: "react_vite" });
-    await service.executeRun(run.id, undefined, true);
-    // Reviewer switches to a full-stack target.
-    await service.decideApproval("user1", f.approvals[0]!.id, {
-      decision: "APPROVED",
-      stack: "react_express",
-    });
-    await waitUntil(() => f.runs.get(run.id)!.status === RunStatus.COMPLETED);
-
-    expect(stepRoles(f)).toEqual([
-      RoleType.PLANNER,
-      RoleType.ARCHITECT,
-      RoleType.BACKEND,
-      RoleType.FRONTEND,
-    ]);
-  });
-});
 
 describe("RunsService.startRun", () => {
   it("creates the run, emits RunStarted, and returns a 202-shaped result", async () => {

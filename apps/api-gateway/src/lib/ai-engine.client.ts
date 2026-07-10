@@ -71,11 +71,6 @@ export interface StackOption {
   preview: string;
 }
 
-export interface StackClassification {
-  stack: string;
-  rationale: string;
-}
-
 export interface AgentStepResult {
   roleType: string;
   output: Record<string, unknown>;
@@ -160,13 +155,6 @@ export interface AiEngineClient {
   runStep(input: AgentStepInput): Promise<AgentStepResult | null>;
   /** Catalogue of target-stack presets for the run's stack selector; null if unreachable. */
   listStacks(): Promise<StackOption[] | null>;
-  /** Propose the best target stack for a requirement (agent proposes → user approves); null if
-   * ai-engine is unreachable/errors, so the caller falls back to the requested stack. */
-  classifyStack(input: {
-    requirement: string;
-    model: string;
-    stack?: string;
-  }): Promise<StackClassification | null>;
   /** LLM-as-judge scoring of a run's work against a rubric (Milestone 25); null if unreachable. */
   judge(input: JudgeInput): Promise<JudgeResult | null>;
   /** Sync the code knowledge graph (Milestone 12); null if ai-engine is unreachable/errors. */
@@ -360,39 +348,6 @@ export class HttpAiEngineClient implements AiEngineClient {
   async listStacks(): Promise<StackOption[] | null> {
     const body = await this.getJson<{ stacks: StackOption[] }>("/internal/stacks");
     return body?.stacks ?? null;
-  }
-
-  async classifyStack(input: {
-    requirement: string;
-    model: string;
-    stack?: string;
-  }): Promise<StackClassification | null> {
-    const controller = new AbortController();
-    // One short model round-trip; give it a modest floor above the 3s seam default so a cold
-    // provider call doesn't get aborted, but far less than a full building step.
-    const timer = setTimeout(() => controller.abort(), Math.max(this.timeoutMs, 30000));
-    try {
-      const res = await this.fetchImpl(
-        `${this.baseUrl.replace(/\/$/, "")}/internal/agents/classify-stack`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-internal-token": this.internalToken },
-          body: JSON.stringify({
-            requirement: input.requirement,
-            model: input.model,
-            stack: input.stack ?? null,
-          }),
-          signal: controller.signal,
-        },
-      );
-      if (!res.ok) return null;
-      const body = (await res.json()) as { stack: string; rationale: string };
-      return { stack: body.stack, rationale: body.rationale };
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
   }
 
   async judge(input: JudgeInput): Promise<JudgeResult | null> {

@@ -73,10 +73,6 @@ export interface ApprovalDto {
   status: ApprovalStatus;
   kind: string;
   plan: PlanStep[];
-  /** Stack the agent proposed for this run; the reviewer approves it or picks another. */
-  proposedStack: string | null;
-  /** One-line rationale for the proposed stack. */
-  stackRationale: string | null;
   requirement: string;
   reason: string | null;
   decidedById: string | null;
@@ -96,16 +92,7 @@ function planFromPayload(payload: unknown): PlanStep[] {
     }));
 }
 
-function stackFromPayload(payload: unknown): { stack: string | null; rationale: string | null } {
-  const p = payload as { stack?: unknown; rationale?: unknown } | null;
-  return {
-    stack: typeof p?.stack === "string" ? p.stack : null,
-    rationale: typeof p?.rationale === "string" ? p.rationale : null,
-  };
-}
-
 function toApprovalDto(a: ApprovalWithRun): ApprovalDto {
-  const { stack, rationale } = stackFromPayload(a.payload);
   return {
     id: a.id,
     runId: a.runId,
@@ -113,8 +100,6 @@ function toApprovalDto(a: ApprovalWithRun): ApprovalDto {
     status: a.status,
     kind: a.kind,
     plan: planFromPayload(a.payload),
-    proposedStack: stack,
-    stackRationale: rationale,
     requirement: a.run.requirement,
     reason: a.reason,
     decidedById: a.decidedById,
@@ -155,54 +140,6 @@ const FALLBACK_PLAN: PlanStep[] = [
   { roleType: RoleType.ARCHITECT, title: "Design the solution" },
   { roleType: RoleType.FRONTEND, title: "Build the app" },
 ];
-/**
- * Builder role set each stack requires (mirrors the categories in ai-engine `stacks.py`). The chosen
- * stack — not a stack-blind Planner — decides which build roles run, so a full-stack pick ALWAYS runs
- * BACKEND (no dead server/ scaffolding) and a client-only pick never runs BACKEND. `auto`/unknown ids
- * aren't listed, so the Planner's own plan is trusted for them. Keep in sync with stacks.py.
- */
-const STACK_BUILDERS: Record<string, RoleType[]> = {
-  static: [RoleType.FRONTEND],
-  react_vite: [RoleType.FRONTEND],
-  nextjs: [RoleType.FRONTEND],
-  node_api: [RoleType.BACKEND],
-  python_fastapi: [RoleType.BACKEND],
-  react_express: [RoleType.BACKEND, RoleType.FRONTEND],
-  react_fastapi: [RoleType.BACKEND, RoleType.FRONTEND],
-  cli_node: [RoleType.BACKEND],
-  python_library: [RoleType.BACKEND],
-  node_package: [RoleType.BACKEND],
-};
-const BUILDER_ROLES: ReadonlySet<RoleType> = new Set([RoleType.BACKEND, RoleType.FRONTEND]);
-const DEFAULT_BUILDER_TITLE: Record<string, string> = {
-  [RoleType.BACKEND]: "Build the backend API",
-  [RoleType.FRONTEND]: "Build the app UI",
-};
-
-/**
- * Align a plan's BUILDER roles (BACKEND/FRONTEND) with what the chosen stack actually needs, so the
- * stack and the plan can't disagree. ARCHITECT and any optional roles (QA/DOCS/…) the Planner chose
- * are preserved in place; only the builder set is corrected — missing builders are added in the
- * stack's canonical order (BACKEND before FRONTEND so the API contract exists first), and builders
- * the stack doesn't use are dropped. Reuses the Planner's titles where it named a role. `auto`/
- * unknown stacks are returned unchanged (the Planner is trusted).
- */
-function reconcilePlanToStack(plan: PlanStep[], stack: string | null | undefined): PlanStep[] {
-  const builders = stack ? STACK_BUILDERS[stack] : undefined;
-  if (!builders) return plan;
-  const titleFor = (role: RoleType): string =>
-    plan.find((s) => s.roleType === role)?.title ?? DEFAULT_BUILDER_TITLE[role] ?? "Build";
-  const builderSteps: PlanStep[] = builders.map((role) => ({ roleType: role, title: titleFor(role) }));
-  const architectSteps = plan.filter((s) => s.roleType === RoleType.ARCHITECT);
-  const head =
-    architectSteps.length > 0
-      ? architectSteps
-      : [{ roleType: RoleType.ARCHITECT, title: "Design the solution" }];
-  const optionalSteps = plan.filter(
-    (s) => s.roleType !== RoleType.ARCHITECT && !BUILDER_ROLES.has(s.roleType),
-  );
-  return [...head, ...builderSteps, ...optionalSteps];
-}
 /** Self-healing loop: title prefix for repair steps and how many auto-fix attempts we allow per run. */
 const FIX_STEP_TITLE = "Repair startup failure";
 const MAX_FIX_ATTEMPTS = 3;
@@ -216,16 +153,6 @@ const PREVIEWABLE_STACKS: ReadonlySet<string> = new Set([
   "nextjs",
   "node_api",
   "python_fastapi",
-  "react_express",
-  "react_fastapi",
-]);
-/** Stacks that render a browser UI, so a headless runtime check (page errors, failed fetches, blank
- * render) is meaningful. API/CLI/library stacks have no page to exercise, so they skip it. */
-const UI_STACKS: ReadonlySet<string> = new Set([
-  "auto",
-  "static",
-  "react_vite",
-  "nextjs",
   "react_express",
   "react_fastapi",
 ]);
@@ -413,27 +340,13 @@ export class RunsService {
       }
       if (await this.isCancelled(runId)) return;
 
-      // 2. Human gate: pause before any building role runs. The agent proposes the best target
-      // stack (from the requirement) so the reviewer can approve it — or pick another — with one
-      // tap, and the plan is snapshotted alongside it on the Approval row. The executor stops here;
-      // a decision resumes via resumeRun, which seeds the CHOSEN stack before building. Workspace
-      // seeding is deferred to the resume so a stack change at the gate seeds the right skeleton.
+      // 2. Human gate: when approval is required, pause before any building role runs. The plan is
+      // snapshotted on the Approval row; the executor stops here and a decision resumes via resumeRun.
       if (requireApproval) {
-        const classified = await this.aiEngine.classifyStack({
-          requirement: run.requirement,
-          model: this.model,
-          stack: run.stack ?? undefined,
-        });
-        const proposedStack = classified?.stack ?? run.stack ?? "auto";
-        const rationale = classified?.rationale ?? "";
-        // Show a plan that already matches the proposed stack (unless the caller pinned a roleFlow),
-        // so the approval card is coherent; resumeRun re-reconciles if the user overrides the stack.
-        const gatePlan =
-          roleFlow && roleFlow.length > 0 ? plan : reconcilePlanToStack(plan, proposedStack);
         const approval = await this.repo.createApproval({
           runId: run.id,
-          kind: "STACK_PLAN",
-          payload: { plan: gatePlan, stack: proposedStack, rationale },
+          kind: "PLAN",
+          payload: { plan },
         });
         await this.repo.setStatus(run.id, RunStatus.AWAITING_APPROVAL);
         await this.events.emit({
@@ -441,23 +354,19 @@ export class RunsService {
           actorType: ActorType.SYSTEM,
           projectId: run.projectId,
           runId: run.id,
-          payload: { approvalId: approval.id, plan: gatePlan, stack: proposedStack },
+          payload: { approvalId: approval.id, plan },
         });
-        this.log.info("run awaiting stack+plan approval", {
+        this.log.info("run awaiting plan approval", {
           runId: run.id,
           approvalId: approval.id,
-          proposedStack,
         });
         return;
       }
 
       // No gate: seed the run's workspace with its stack skeleton so building roles extend a
       // known-good, runnable project, then build. Best-effort seed (a missing runtime is non-fatal).
-      // Reconcile builders to the stack unless the caller pinned an explicit roleFlow.
       await this.seedWorkspace(run);
-      const directPlan =
-        roleFlow && roleFlow.length > 0 ? plan : reconcilePlanToStack(plan, run.stack);
-      await this.executePlan(run, directPlan, 2);
+      await this.executePlan(run, plan, 2);
     } catch (err) {
       this.log.error("run execution failed", { runId, err: String(err) });
       try {
@@ -813,15 +722,6 @@ export class RunsService {
     });
     this.log.info("run approved", { runId: approval.runId, actorUserId: userId });
 
-    // Lock in the target stack chosen at the gate: the reviewer's explicit override wins, else the
-    // stack the agent proposed, else whatever the run started with. Persisted before resume so the
-    // seeded skeleton and every building role target the same, approved stack.
-    const chosenStack =
-      input.stack ?? stackFromPayload(approval.payload).stack ?? approval.run.stack;
-    if (chosenStack && chosenStack !== approval.run.stack) {
-      await this.repo.setStack(approval.runId, chosenStack);
-    }
-
     const plan = planFromPayload(approval.payload);
     void this.resumeRun(approval.run, plan).catch((err) => {
       this.log.error("run resume crashed", { runId: approval.runId, err: String(err) });
@@ -835,20 +735,10 @@ export class RunsService {
     if (!current || current.status !== RunStatus.APPROVED) return; // idempotent / cancelled
     try {
       await this.repo.setStatus(run.id, RunStatus.RUNNING);
-      // Seed the approved stack's skeleton now (deferred from executeRun so a stack change at the
-      // gate seeds the right project). Best-effort: a missing runtime is non-fatal.
+      // Seed the approved stack's skeleton now (deferred from executeRun). Best-effort: a missing
+      // runtime is non-fatal.
       await this.seedWorkspace(current);
-      // Align the plan's builders with the approved stack so a full-stack pick runs BACKEND and a
-      // client-only pick doesn't leave the seeded server/ unbuilt.
-      const stackPlan = reconcilePlanToStack(plan, current.stack);
-      if (stackPlan.map((s) => s.roleType).join() !== plan.map((s) => s.roleType).join()) {
-        this.log.info("reconciled plan to stack", {
-          runId: run.id,
-          stack: current.stack,
-          roles: stackPlan.map((s) => s.roleType),
-        });
-      }
-      await this.executePlan(current, stackPlan, 2);
+      await this.executePlan(current, plan, 2);
     } catch (err) {
       this.log.error("run resume failed", { runId: run.id, err: String(err) });
       try {
@@ -993,42 +883,20 @@ export class RunsService {
         const settled = await this.waitForPreview(run.projectId, run.id);
         if (!settled) return; // runtime unreachable or preview stopped
 
-        // The app booted — now confirm it actually WORKS in a browser (a SPA can serve a blank page
-        // then throw "Failed to fetch" once its JS runs). Only meaningful for UI stacks.
-        let runtimeError: PreviewInfo | null = null;
         if (settled.phase === "running") {
-          if (!UI_STACKS.has(run.stack ?? "auto")) {
-            this.log.info("preview verified running", { runId: run.id, url: settled.url });
-            return;
-          }
-          const verdict = await this.mcpRuntime.verifyPreview(run.projectId, run.id);
-          if (!verdict || verdict.ok || !verdict.verified) {
-            this.log.info("preview verified running", {
-              runId: run.id,
-              url: settled.url,
-              runtimeChecked: verdict?.verified ?? false,
-            });
-            return;
-          }
-          // Booted but broken at runtime: reuse the Fixer, feeding it the browser errors.
-          runtimeError = {
-            ...settled,
-            error: "The app loads but has runtime errors in the browser.",
-            logs: verdict.errors,
-          };
+          this.log.info("preview verified running", { runId: run.id, url: settled.url });
+          return;
         }
 
         if (attempt >= MAX_FIX_ATTEMPTS) {
           this.log.warn("preview still failing after auto-heal attempts", { runId: run.id });
           return;
         }
-        const failure = runtimeError ?? settled;
-        this.log.info(runtimeError ? "preview has runtime errors; auto-healing" : "preview failed to start; auto-healing", {
+        this.log.info("preview failed to start; auto-healing", {
           runId: run.id,
           attempt: attempt + 1,
-          ...(runtimeError ? { errors: failure.logs } : {}),
         });
-        const fix = await this.runFixerStep(run, failure);
+        const fix = await this.runFixerStep(run, settled);
         if (fix !== "ok") return; // capped or fixer errored — leave it for a manual fix
         await this.mcpRuntime.stopPreview(run.projectId, run.id);
         started = await this.mcpRuntime.startPreview(run.projectId, run.id, run.stack ?? undefined);
