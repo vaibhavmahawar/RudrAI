@@ -92,7 +92,7 @@ def test_architect_step_returns_design_output_without_graph() -> None:
     assert body["prompt_key"] == "architect.design"
     assert "content" in body["output"]
     assert body["output"]["design"] is None  # mock echo isn't valid design JSON
-    assert body["output"]["contextUsed"]["matches"] == 0
+    assert body["output"]["contextUsed"] == []
 
 
 def test_backend_step_makes_no_tool_calls_without_run_step_id() -> None:

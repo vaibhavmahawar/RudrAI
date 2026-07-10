@@ -14,7 +14,6 @@ import {
 import { readFile, readdir, stat } from "node:fs/promises";
 import { projectRoot, workspaceKey } from "../tools/filesystem/sandbox.js";
 import { type LaunchPlan, planFor, type ServiceSpec } from "./recipes.js";
-import { type RuntimeVerifyResult, verifyPreviewUrl } from "./verify.js";
 
 /**
  * Preview/Run stage (post-M30). After the roles write a run into `WORKSPACE_ROOT/{projectId}/{runId}`
@@ -362,20 +361,6 @@ export class PreviewManager {
   async status(projectId: string, runId: string): Promise<PreviewInfo | null> {
     const entry = this.servers.get(workspaceKey(projectId, runId));
     return entry ? this.describe(entry) : null;
-  }
-
-  /**
-   * Load the running preview in a headless browser and report real runtime errors (uncaught
-   * exceptions, console errors, failed requests, a Vite overlay, or a blank render). No-op unless the
-   * preview is actually running with a URL; `verified: false` means we couldn't check (e.g. no
-   * browser), which the caller treats as non-blocking.
-   */
-  async verify(projectId: string, runId: string): Promise<RuntimeVerifyResult> {
-    const info = await this.status(projectId, runId);
-    if (!info || info.phase !== "running" || !info.url) {
-      return { ok: true, errors: [], verified: false };
-    }
-    return verifyPreviewUrl(info.url);
   }
 
   async stop(projectId: string, runId: string): Promise<boolean> {

@@ -8,7 +8,6 @@ import json
 import re
 from typing import Any
 
-from app.context.format import format_graph_context
 from app.models.base import CompleteOptions, ModelProvider
 from app.prompts.library import get_prompt
 from app.prompts.render import render
@@ -43,7 +42,7 @@ class ArchitectRole(Role):
         opts: CompleteOptions,
     ) -> RoleResult:
         version, template = get_prompt(_PROMPT_KEY)
-        graph_text, provenance = format_graph_context(ctx.graph_context)
+        provenance: list[str] = []
         plan_text = "\n".join(f"- {s.role_type}: {s.title}" for s in ctx.plan) or "(none)"
         prior_text = (
             "\n".join(f"- {p.role_type}: {json.dumps(p.output)[:500]}" for p in ctx.prior_steps)
@@ -56,7 +55,7 @@ class ArchitectRole(Role):
                 "requirement": ctx.requirement,
                 "plan": plan_text,
                 "prior": prior_text,
-                "graph": graph_text,
+                "graph": "",
             },
         )
         prompt = apply_stack(prompt, ctx.stack)

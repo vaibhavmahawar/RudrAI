@@ -50,7 +50,7 @@ def test_architect_parses_a_design_block() -> None:
         )
     )
     assert result.output["design"] == {"summary": "s", "components": [], "adrs": [], "risks": []}
-    assert result.output["contextUsed"]["matches"] == 1
+    assert result.output["contextUsed"] == []
     assert result.prompt_key == "architect.design"
     assert result.reasoning_summary.endswith("(structured).")
 
@@ -62,18 +62,4 @@ def test_architect_falls_back_to_prose_without_json() -> None:
     )
     assert result.output["design"] is None
     assert result.output["content"] == "[mock:m] just prose, no json"
-    assert result.output["contextUsed"]["matches"] == 0
-
-
-def test_architect_injects_graph_context_into_prompt() -> None:
-    provider = FakeProvider("ok")
-    asyncio.run(
-        ArchitectRole().run(
-            provider, "m", RoleContext(requirement="x", graph_context=GRAPH), CompleteOptions()
-        )
-    )
-    assert "webhookHandler" in provider.last_prompt
-
-
-def test_architect_needs_graph_flag() -> None:
-    assert ArchitectRole().needs_graph is True
+    assert result.output["contextUsed"] == []

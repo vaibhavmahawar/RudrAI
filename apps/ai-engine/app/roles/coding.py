@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 
-from app.context.format import format_graph_context
 from app.models.base import CompleteOptions, ModelProvider
 from app.prompts.library import get_prompt
 from app.prompts.render import render
@@ -101,14 +100,14 @@ class CodingRole(Role):
         opts: CompleteOptions,
     ) -> RoleResult:
         version, template = get_prompt(self.prompt_key)
-        graph_text, provenance = format_graph_context(ctx.graph_context)
+        provenance: list[str] = []
         prompt = render(
             template,
             {
                 "title": ctx.title or self.default_title,
                 "requirement": ctx.requirement,
                 "design": design_context(ctx),
-                "graph": graph_text,
+                "graph": "",
                 # Only the Frontend prompt references this; extra vars are ignored by render().
                 "api_contract": backend_context(ctx),
                 # Only the Fixer prompt references this; extra vars are ignored by render().

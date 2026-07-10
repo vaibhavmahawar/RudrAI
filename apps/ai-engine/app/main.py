@@ -9,9 +9,6 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from app.api.agents import router as agents_router
-from app.api.embeddings import router as embeddings_router
-from app.api.evaluations import router as evaluations_router
-from app.api.graph import router as graph_router
 from app.api.internal import router as models_router
 from app.api.prompts import router as prompts_router
 from app.api.stacks import router as stacks_router
@@ -21,10 +18,7 @@ app = FastAPI(title="Rudra AI — ai-engine", version="0.1.0")
 
 app.include_router(models_router)
 app.include_router(prompts_router)
-app.include_router(embeddings_router)
-app.include_router(graph_router)
 app.include_router(agents_router)
-app.include_router(evaluations_router)
 app.include_router(stacks_router)
 
 

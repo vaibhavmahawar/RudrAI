@@ -17,7 +17,6 @@
     "@rudra/shared": "workspace:*",
     "fastify": "5.1.0",
     "ioredis": "5.4.2",
-    "puppeteer-core": "^25.3.0",
     "zod": "3.23.8"
   },
   "devDependencies": {

@@ -56,12 +56,4 @@ export function registerPreviewRoutes(
     const stopped = await manager.stop(projectId, runId);
     await reply.status(200).send({ stopped });
   });
-
-  // Runtime check: load the running preview in a headless browser and report real browser errors so
-  // the gateway can auto-heal a preview that boots but doesn't actually work.
-  app.post("/internal/preview/verify", { preHandler: requireInternalToken }, async (req, reply) => {
-    const { projectId, runId } = runBody.parse(req.body);
-    const result = await manager.verify(projectId, runId);
-    await reply.status(200).send(result);
-  });
 }
