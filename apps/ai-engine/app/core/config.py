@@ -26,13 +26,10 @@ class Settings(BaseSettings):
 
     database_url: str = Field(alias="DATABASE_URL")
     redis_url: str = Field(alias="REDIS_URL")
-    neo4j_uri: str = Field(default="bolt://localhost:7687", alias="NEO4J_URI")
-    neo4j_user: str = Field(default="neo4j", alias="NEO4J_USER")
-    neo4j_password: str = Field(default="rudra_dev_password", alias="NEO4J_PASSWORD")
     internal_token: str = Field(alias="INTERNAL_TOKEN")
 
-    # Root holding each project's working tree the graph sync parses: WORKSPACE_ROOT/{projectId}
-    # (shared with mcp-runtime's M10 sandbox). Cloning into it is deferred (Milestone 12 D4).
+    # Root holding each project's working tree, shared with mcp-runtime's sandbox
+    # (WORKSPACE_ROOT/{projectId}).
     workspace_root: str = Field(default=".rudra-workspaces", alias="WORKSPACE_ROOT")
 
     # Internal base URL of the TS mcp-runtime tool executor (Milestone 9). Reached over the Compose

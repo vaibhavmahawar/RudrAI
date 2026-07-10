@@ -15,7 +15,7 @@ help: ## Show this help
 install: ## Install all workspace dependencies
 	corepack enable && pnpm install
 
-up: ## Start local dependencies (Postgres, Redis, Neo4j)
+up: ## Start local dependencies (Postgres, Redis)
 	docker compose $(COMPOSE_DEPS) up -d
 	@echo "Waiting for services to be healthy..."
 	docker compose $(COMPOSE_DEPS) ps

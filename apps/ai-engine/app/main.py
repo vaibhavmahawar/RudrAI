@@ -29,6 +29,6 @@ async def health() -> dict[str, str]:
 
 @app.get("/internal/ready")
 async def ready() -> dict[str, str]:
-    # Dependency checks (Postgres/Redis/Neo4j) are added when those clients exist (Level 13 §7).
+    # Dependency checks (Postgres/Redis) are added when those clients exist.
     _ = get_settings()
     return {"status": "ok"}
