@@ -1,0 +1,190 @@
+# Rudra AI — production-lite full stack (Milestone 28, ADR-0006).
+# Run from the repo root with the Makefile targets (they pass --env-file .env.prod):
+#   make prod-build && make prod-up
+# Only the `edge` container publishes ports; everything else stays on the internal network.
+
+name: rudra
+
+x-node-build: &node-build
+  context: ../..
+  dockerfile: infra/docker/node.Dockerfile
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../db/001-extensions.sql:/docker-entrypoint-initdb.d/001-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  neo4j:
+    image: neo4j:5-community
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER}/${NEO4J_PASSWORD}
+    volumes:
+      - neo4jdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: apply Prisma migrations, then exit. Gates the apps below.
+  migrate:
+    build: *node-build
+    image: rudra-node:latest
+    command:
+      ["pnpm", "--filter", "@rudra/db", "exec", "prisma", "migrate", "deploy", "--schema", "schema.prisma"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api-gateway:
+    build: *node-build
+    image: rudra-node:latest
+    command: ["pnpm", "--filter", "@rudra/api-gateway", "exec", "tsx", "src/server.ts"]
+    env_file: ../../.env.prod
+    environment:
+      NODE_ENV: production
+      API_GATEWAY_PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      REDIS_URL: redis://redis:6379
+      AI_ENGINE_URL: http://ai-engine:8000
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        ["CMD", "node", "-e", "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  mcp-runtime:
+    build: *node-build
+    image: rudra-node:latest
+    command: ["pnpm", "--filter", "@rudra/mcp-runtime", "exec", "tsx", "src/server.ts"]
+    env_file: ../../.env.prod
+    environment:
+      NODE_ENV: production
+      MCP_RUNTIME_PORT: 4100
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      REDIS_URL: redis://redis:6379
+      WORKSPACE_ROOT: /workspaces
+    volumes:
+      - workspaces:/workspaces
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        ["CMD", "node", "-e", "fetch('http://localhost:4100/internal/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ai-engine:
+    build:
+      context: ../..
+      dockerfile: infra/docker/ai-engine.Dockerfile
+    image: rudra-ai-engine:latest
+    env_file: ../../.env.prod
+    environment:
+      AI_ENGINE_PORT: 8000
+      NEO4J_URI: bolt://neo4j:7687
+      MCP_RUNTIME_URL: http://mcp-runtime:4100
+      WORKSPACE_ROOT: /workspaces
+    volumes:
+      - workspaces:/workspaces
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    healthcheck:
+      test:
+        ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/internal/health').status==200 else 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Public edge: serves the SPA and reverse-proxies /api to api-gateway. Automatic TLS when
+  # SITE_ADDRESS is a domain; plain :80 otherwise.
+  edge:
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    image: rudra-web:latest
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      TLS_EMAIL: ${TLS_EMAIL:-admin@localhost}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+
+  # Periodic pg_dump | gzip into ./infra-backups on the host, with retention pruning.
+  backup:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_RETENTION: ${BACKUP_RETENTION:-7}
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    volumes:
+      - ../docker/backup.sh:/backup.sh:ro
+      - ../../infra-backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  neo4jdata:
+  workspaces:
+  caddydata:
+  caddyconfig:

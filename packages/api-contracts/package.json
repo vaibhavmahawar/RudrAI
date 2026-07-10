@@ -1,0 +1,15 @@
+{
+  "name": "@rudra/api-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./public": "./openapi.public.yaml",
+    "./internal": "./openapi.internal.yaml"
+  },
+  "scripts": {
+    "lint": "echo \"(api-contracts) no lint\"",
+    "typecheck": "echo \"(api-contracts) no typecheck\"",
+    "test": "echo \"(api-contracts) no tests\""
+  }
+}

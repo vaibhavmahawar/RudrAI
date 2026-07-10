@@ -1,0 +1,458 @@
+// Rudra AI — Prisma schema (single source of truth for the Postgres schema).
+// See docs/db/level-5-database-design.md. Models are added per milestone; this file
+// currently covers Milestone 0 identity tables. pgvector-backed models arrive in the
+// Memory milestone using Unsupported("vector(1536)") + a raw-SQL HNSW index.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum RepoProvider {
+  GITHUB
+}
+
+// The eight Engineering Roles (Level 5 §5, Level 11). Optionally binds a prompt to a role.
+enum RoleType {
+  PLANNER
+  ARCHITECT
+  BACKEND
+  FRONTEND
+  QA
+  SECURITY
+  DOCS
+  DEVOPS
+}
+
+// Run lifecycle (Level 5 §5, Level 8 planning loop). M7 uses PENDING→RUNNING→COMPLETED|FAILED|CANCELLED;
+// the approval states are wired when human gates land.
+enum RunStatus {
+  PENDING
+  RUNNING
+  AWAITING_APPROVAL
+  APPROVED
+  REJECTED
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// Per-step status on the Engineering Timeline (Level 5 §5).
+enum StepStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SKIPPED
+}
+
+// Human-in-the-loop gate decision (Level 11 §6). A run pauses at AWAITING_APPROVAL until decided.
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Author of a conversation message (Level 5 §5).
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  TOOL
+}
+
+// Who produced an event (Level 5 §5, Level 13 §1) — the platform, a human, or an AI role.
+enum ActorType {
+  SYSTEM
+  USER
+  ROLE
+}
+
+// Kind of content embedded into semantic memory (Level 5 §5, Level 8 §5).
+enum SourceType {
+  CODE
+  DOC
+  MESSAGE
+  APISPEC
+}
+
+// Lifecycle of a single MCP tool invocation (Level 5 §5, Level 9 §7).
+enum ToolCallStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  TIMEOUT
+  DENIED
+}
+
+model Organization {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String       @unique
+  memberships Membership[]
+  projects    Project[]
+  auditLogs   AuditLog[]
+  events      Event[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+
+  @@index([slug])
+}
+
+model User {
+  id              String       @id @default(cuid())
+  email           String       @unique
+  passwordHash    String
+  name            String?
+  emailVerifiedAt DateTime?
+  memberships     Membership[]
+  conversations   Conversation[]
+  runs            Run[]
+  approvals       Approval[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  deletedAt       DateTime?
+
+  @@index([email])
+}
+
+model Membership {
+  id        String         @id @default(cuid())
+  userId    String
+  orgId     String
+  role      MembershipRole @default(MEMBER)
+  user      User           @relation(fields: [userId], references: [id])
+  org       Organization   @relation(fields: [orgId], references: [id])
+  createdAt DateTime       @default(now())
+
+  @@unique([userId, orgId])
+  @@index([userId])
+  @@index([orgId])
+}
+
+// The container every AI feature hangs off (Level 5 §6.4). Milestone 3 adds the base table;
+// child relations (repositories, agents, runs, …) are introduced in later milestones.
+model Project {
+  id           String        @id @default(cuid())
+  orgId        String
+  name         String
+  slug         String
+  description  String?
+  org          Organization  @relation(fields: [orgId], references: [id])
+  repositories Repository[]
+  integrations Integration[]
+  conversations Conversation[]
+  runs         Run[]
+  embeddings   Embedding[]
+  evalSuites   EvalSuite[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  @@unique([orgId, slug])
+  @@index([orgId])
+}
+
+// A source repository a project works on (Level 5 §6.5). GitHub only for v1.
+model Repository {
+  id            String       @id @default(cuid())
+  projectId     String
+  provider      RepoProvider @default(GITHUB)
+  url           String
+  defaultBranch String       @default("main")
+  externalId    String?
+  lastSyncedAt  DateTime?
+  project       Project      @relation(fields: [projectId], references: [id])
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  deletedAt     DateTime?
+
+  @@unique([projectId, url])
+  @@index([projectId])
+  @@index([externalId])
+}
+
+// Per-project provider credentials (Level 5 §6.6). `encryptedToken` is AES-256-GCM ciphertext;
+// the plaintext token is NEVER persisted, logged, or returned by the API.
+model Integration {
+  id             String       @id @default(cuid())
+  projectId      String
+  provider       RepoProvider
+  encryptedToken String
+  meta           Json?
+  project        Project      @relation(fields: [projectId], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([projectId, provider])
+  @@index([projectId])
+}
+
+// Versioned prompt templates (Level 5 §6.7, Level 8 §3). Global + append-only by version:
+// edits create a new version, prior rows are never mutated, so the timeline can show the exact
+// prompt used per step. `variables` is the list of `{{name}}` placeholders derived from content.
+// Deliberately no updatedAt/deletedAt — rows are immutable (Level 5 §10).
+model Prompt {
+  id        String    @id @default(cuid())
+  key       String
+  version   Int
+  roleType  RoleType?
+  content   String
+  variables Json?
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  runSteps  RunStep[]
+
+  @@unique([key, version])
+  @@index([key])
+}
+
+// A chat thread scoped to a project (Level 5 §6.9). Soft-deletable; holds messages and may spawn runs.
+model Conversation {
+  id        String    @id @default(cuid())
+  projectId String
+  userId    String
+  title     String?
+  project   Project   @relation(fields: [projectId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+  messages  Message[]
+  runs      Run[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([projectId])
+  @@index([userId])
+}
+
+// A single message in a conversation (Level 5 §6.10). Append-only: no updatedAt/deletedAt.
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  content        String
+  tokens         Int?
+  agentId        String?
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+  @@index([conversationId, createdAt])
+}
+
+// A single task execution: requirement → Engineering Timeline (Level 5 §6.11, Level 11).
+model Run {
+  id             String        @id @default(cuid())
+  projectId      String
+  conversationId String?
+  requirement    String
+  // Chosen target-stack id (the run's "stack tag"); null ⇒ Auto. Steers all roles (Preview/Run).
+  stack          String?
+  status         RunStatus     @default(PENDING)
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  totalCost      Decimal       @default(0)
+  createdById    String
+  project        Project       @relation(fields: [projectId], references: [id])
+  conversation   Conversation? @relation(fields: [conversationId], references: [id])
+  createdBy      User          @relation(fields: [createdById], references: [id])
+  steps          RunStep[]
+  events         Event[]
+  approvals      Approval[]
+  evaluations    EvalResult[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([projectId])
+  @@index([projectId, status])
+  @@index([projectId, createdAt])
+}
+
+// A human approval gate on a run (Level 11 §6). One row per gate; M24 gates the Planner's plan
+// before any building role runs. `payload` snapshots what is being approved (e.g. the plan) so the
+// reviewer queue renders without re-deriving it. Resumable: at the gate no role step has run yet.
+model Approval {
+  id          String         @id @default(cuid())
+  runId       String
+  status      ApprovalStatus @default(PENDING)
+  kind        String         @default("PLAN")
+  payload     Json
+  reason      String?
+  decidedById String?
+  requestedAt DateTime       @default(now())
+  decidedAt   DateTime?
+  run         Run            @relation(fields: [runId], references: [id])
+  decidedBy   User?          @relation(fields: [decidedById], references: [id])
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([runId])
+  @@index([status])
+}
+
+// An evaluation rubric owned by a project (Level 11, Level 8 §3). `criteria` is a jsonb list of
+// `{ key, description, weight }`; `passThreshold` (0–5) is the PASS bar for the weighted overall.
+// Soft-deletable so historical results keep a reference. Global judging is opt-in per run (M25).
+model EvalSuite {
+  id            String       @id @default(cuid())
+  projectId     String
+  name          String
+  description   String?
+  criteria      Json
+  passThreshold Float        @default(3)
+  createdById   String
+  project       Project      @relation(fields: [projectId], references: [id])
+  results       EvalResult[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  deletedAt     DateTime?
+
+  @@index([projectId])
+}
+
+// One LLM-as-judge evaluation of a run against a suite (Level 11, M25). `scores` snapshots the
+// per-criterion results (`{ key, score, rationale }`); `overallScore` is the weighted mean of the
+// scored criteria (null when UNSCORED); `verdict` is PASS | FAIL | UNSCORED. Append-only in practice.
+model EvalResult {
+  id           String    @id @default(cuid())
+  suiteId      String
+  runId        String
+  overallScore Float?
+  passed       Boolean?
+  verdict      String    @default("UNSCORED")
+  scores       Json
+  summary      String?
+  provider     String?
+  model        String?
+  createdById  String
+  suite        EvalSuite @relation(fields: [suiteId], references: [id])
+  run          Run       @relation(fields: [runId], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([suiteId])
+  @@index([runId])
+}
+
+// A timeline node — one role's turn within a run (Level 5 §6.12). Mutable status during execution.
+model RunStep {
+  id               String     @id @default(cuid())
+  runId            String
+  agentId          String?
+  roleType         RoleType
+  sequence         Int
+  title            String
+  status           StepStatus @default(PENDING)
+  promptId         String?
+  input            Json?
+  output           Json?
+  reasoningSummary String?
+  cost             Decimal    @default(0)
+  latencyMs        Int?
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  run              Run        @relation(fields: [runId], references: [id])
+  prompt           Prompt?    @relation(fields: [promptId], references: [id])
+  toolCalls        ToolCall[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@unique([runId, sequence])
+  @@index([runId])
+}
+
+// One MCP tool invocation within a step (Level 5 §6.13, Level 9 §6). Written by mcp-runtime — the
+// only service that executes tools. `input`/`output` are captured jsonb (secrets redacted, large
+// payloads truncated); `permissionGranted` records the deny-by-default scope check.
+model ToolCall {
+  id                String         @id @default(cuid())
+  runStepId         String
+  toolName          String
+  input             Json
+  output            Json?
+  status            ToolCallStatus @default(PENDING)
+  permissionGranted Boolean        @default(false)
+  latencyMs         Int?
+  error             String?
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  runStep           RunStep        @relation(fields: [runStepId], references: [id])
+  createdAt         DateTime       @default(now())
+
+  @@index([runStepId])
+  @@index([toolName])
+}
+
+// Append-only event store — the durable truth behind the timeline + SSE (Level 5 §6.17, Level 13 §1).
+// `id` is the SSE Last-Event-ID. Never mutated or deleted (may be down-sampled/archived by policy).
+model Event {
+  id        BigInt        @id @default(autoincrement())
+  type      String
+  actorType ActorType
+  actorId   String?
+  orgId     String?
+  projectId String?
+  runId     String?
+  runStepId String?
+  payload   Json
+  org       Organization? @relation(fields: [orgId], references: [id])
+  run       Run?          @relation(fields: [runId], references: [id])
+  createdAt DateTime      @default(now())
+
+  @@index([runId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([type, createdAt])
+}
+
+// Semantic memory (Level 5 §6.19, Level 8 §5, ADR-0005). Vectors are pgvector `vector(1536)`;
+// Prisma has no native type so it's Unsupported and the HNSW cosine index is created by raw SQL in
+// the migration. Dedup/staleness is by contentHash on the natural key. `content` is a deliberate
+// deviation from Level 5 §8 (canonical omits it) so `/search` can return snippets (Milestone 8 §2).
+model Embedding {
+  id          String                      @id @default(cuid())
+  projectId   String
+  sourceType  SourceType
+  sourceId    String
+  model       String
+  dim         Int
+  contentHash String
+  content     String
+  embedding   Unsupported("vector(1536)")
+  project     Project                     @relation(fields: [projectId], references: [id])
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  @@unique([projectId, sourceType, sourceId, model])
+  @@index([projectId, sourceType])
+}
+
+// Security/compliance subset of the event stream (Level 5 §6.18, Level 13 §4).
+// Append-only: never updated or deleted, longer retention than `events`.
+model AuditLog {
+  id          BigInt        @id @default(autoincrement())
+  orgId       String?
+  actorUserId String?
+  action      String
+  targetType  String
+  targetId    String
+  ip          String?
+  meta        Json?
+  org         Organization? @relation(fields: [orgId], references: [id])
+  createdAt   DateTime      @default(now())
+
+  @@index([orgId, createdAt])
+  @@index([action, createdAt])
+}

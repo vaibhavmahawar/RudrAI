@@ -1,0 +1,37 @@
+# Edge reverse proxy for Rudra AI (Milestone 28).
+# - SITE_ADDRESS: ":80" (default, local/LAN) or a domain like "rudra.example.com" for automatic
+#   Let's Encrypt TLS. TLS_EMAIL is used for ACME registration when a domain is set.
+{
+	email {$TLS_EMAIL:admin@localhost}
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# Security headers for everything the edge serves (Milestone 29). The SPA needs a looser CSP
+	# than the JSON API: its own scripts/styles/fonts plus same-origin XHR/SSE to /api.
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Cross-Origin-Opener-Policy "same-origin"
+		Strict-Transport-Security "max-age=15552000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'"
+		-Server
+	}
+
+	# API, auth, CSRF and the SSE run stream → api-gateway (the only public backend).
+	# flush_interval -1 disables response buffering so Server-Sent Events stream in real time.
+	handle /api/* {
+		reverse_proxy api-gateway:4000 {
+			flush_interval -1
+		}
+	}
+
+	# Single-page app: serve static assets, fall back to index.html for client-side routes.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

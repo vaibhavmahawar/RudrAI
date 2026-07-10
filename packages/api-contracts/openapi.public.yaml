@@ -1,0 +1,1879 @@
+openapi: 3.1.0
+info:
+  title: Rudra AI — Public API
+  version: 0.1.0
+  description: >
+    Public API served by api-gateway (the only internet-facing surface).
+    See docs/api/level-6-api-contracts.md. Paths are added per milestone.
+servers:
+  - url: /api/v1
+paths:
+  /auth/register:
+    post:
+      summary: Register a new account (creates user + first organization + OWNER membership)
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Account created; a session cookie is set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /auth/login:
+    post:
+      summary: Start a session (verifies credentials, sets the session cookie)
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Authenticated; a session cookie is set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /auth/logout:
+    post:
+      summary: Destroy the current session and clear the cookie
+      tags: [Auth]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Session destroyed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /auth/me:
+    get:
+      summary: Current user + memberships (used by the frontend route guard)
+      tags: [Auth]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The authenticated user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /auth/csrf:
+    post:
+      summary: Issue a CSRF token bound to the session (double-submit)
+      tags: [Auth]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: A fresh CSRF token.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CsrfResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /orgs:
+    get:
+      summary: List organizations the current user belongs to
+      tags: [Organizations]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The caller's organizations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizations]
+                properties:
+                  organizations:
+                    type: array
+                    items: { $ref: "#/components/schemas/Organization" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /orgs/{orgId}:
+    parameters:
+      - { in: path, name: orgId, required: true, schema: { type: string } }
+    get:
+      summary: Get an organization (any member)
+      tags: [Organizations]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The organization.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Organization" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Rename an organization (ADMIN+)
+      tags: [Organizations]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateOrgRequest" }
+      responses:
+        "200":
+          description: The updated organization.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Organization" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /orgs/{orgId}/members:
+    parameters:
+      - { in: path, name: orgId, required: true, schema: { type: string } }
+    get:
+      summary: List members of an organization (any member)
+      tags: [Organizations]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The members.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members]
+                properties:
+                  members:
+                    type: array
+                    items: { $ref: "#/components/schemas/Member" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Add an existing user (by email) as a MEMBER (ADMIN+)
+      tags: [Organizations]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddMemberRequest" }
+      responses:
+        "201":
+          description: The added member.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Member" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /orgs/{orgId}/members/{userId}:
+    parameters:
+      - { in: path, name: orgId, required: true, schema: { type: string } }
+      - { in: path, name: userId, required: true, schema: { type: string } }
+    patch:
+      summary: Change a member's role (ADMIN+; cannot demote the last OWNER)
+      tags: [Organizations]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeRoleRequest" }
+      responses:
+        "200":
+          description: The updated member.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Member" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      summary: Remove a member (ADMIN+; cannot remove the last OWNER)
+      tags: [Organizations]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Member removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /orgs/{orgId}/projects:
+    parameters:
+      - { in: path, name: orgId, required: true, schema: { type: string } }
+    get:
+      summary: List non-deleted projects in an org (any member)
+      tags: [Projects]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The org's projects.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [projects]
+                properties:
+                  projects:
+                    type: array
+                    items: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Create a project (any member); slug auto-derived and unique per org
+      tags: [Projects]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProjectRequest" }
+      responses:
+        "201":
+          description: The created project.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /projects/{projectId}:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: Get a project (member of the owning org)
+      tags: [Projects]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The project.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Rename / edit a project's description (any member)
+      tags: [Projects]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateProjectRequest" }
+      responses:
+        "200":
+          description: The updated project.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      summary: Soft-delete a project (ADMIN+)
+      tags: [Projects]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Project soft-deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /projects/{projectId}/repositories:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: List a project's connected repositories (any member)
+      tags: [Repositories]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The connected repositories.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [repositories]
+                properties:
+                  repositories:
+                    type: array
+                    items: { $ref: "#/components/schemas/Repository" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Connect a repository (any member); unique per (project, url)
+      tags: [Repositories]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConnectRepositoryRequest" }
+      responses:
+        "201":
+          description: The connected repository.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Repository" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /repositories/{repositoryId}:
+    parameters:
+      - { in: path, name: repositoryId, required: true, schema: { type: string } }
+    delete:
+      summary: Disconnect a repository (soft delete, ADMIN+)
+      tags: [Repositories]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Repository disconnected. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /repositories/{repositoryId}/validate:
+    parameters:
+      - { in: path, name: repositoryId, required: true, schema: { type: string } }
+    post:
+      summary: Validate a repository against GitHub using the project's stored token (MEMBER+)
+      description: >
+        Calls the GitHub API to confirm the repo exists and the configured token has access,
+        then refreshes defaultBranch/externalId and stamps lastSyncedAt. Requires a GITHUB
+        integration token on the project.
+      tags: [Repositories]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Validation succeeded.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RepositoryValidation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: No GitHub token configured for the project.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "502":
+          description: GitHub rejected the token or errored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "504":
+          description: GitHub request timed out.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /repositories/{repositoryId}/sync:
+    parameters:
+      - { in: path, name: repositoryId, required: true, schema: { type: string } }
+    post:
+      summary: Sync the repository into the code knowledge graph (MEMBER+)
+      description: >
+        Parses the project's workspace tree and upserts the Level 10 code graph into Neo4j
+        (incremental by file hash), emitting a GraphUpdated event. Returns a sync summary.
+        Read traversals are exposed separately (Milestone 13).
+      tags: [Repositories]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Sync completed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GraphSyncSummary" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502":
+          description: ai-engine unreachable or graph sync failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /projects/{projectId}/integrations:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: List configured provider credentials (safe view — never the token)
+      tags: [Integrations]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Configured integrations (token-free).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [integrations]
+                properties:
+                  integrations:
+                    type: array
+                    items: { $ref: "#/components/schemas/Integration" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /projects/{projectId}/integrations/{provider}:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+      - { in: path, name: provider, required: true, schema: { type: string, enum: [GITHUB] } }
+    put:
+      summary: Set or rotate a provider token (ADMIN+); stored encrypted
+      tags: [Integrations]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetIntegrationRequest" }
+      responses:
+        "200":
+          description: The safe (token-free) integration view.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Integration" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      summary: Remove a provider's credentials (ADMIN+)
+      tags: [Integrations]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Integration removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  # --- Prompt registry (Milestone 6). Global, append-only; session-gated (see milestone §2). ---
+  /prompts:
+    get:
+      summary: List prompt keys with active/latest version summary
+      tags: [Prompts]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: One summary per key.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  prompts:
+                    type: array
+                    items: { $ref: "#/components/schemas/PromptKey" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    post:
+      summary: Create the next version of a prompt key (append-only)
+      tags: [Prompts]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePromptRequest" }
+      responses:
+        "201":
+          description: The created version (now active).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PromptVersion" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /prompts/{key}:
+    parameters:
+      - { in: path, name: key, required: true, schema: { type: string } }
+    get:
+      summary: Get the active version of a prompt key
+      tags: [Prompts]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The active version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PromptVersion" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /prompts/{key}/versions:
+    parameters:
+      - { in: path, name: key, required: true, schema: { type: string } }
+    get:
+      summary: List all versions of a prompt key (newest first)
+      tags: [Prompts]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Version history.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  versions:
+                    type: array
+                    items: { $ref: "#/components/schemas/PromptVersion" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /prompts/{key}/versions/{version}/activate:
+    parameters:
+      - { in: path, name: key, required: true, schema: { type: string } }
+      - { in: path, name: version, required: true, schema: { type: integer } }
+    post:
+      summary: Make an existing version the active one
+      tags: [Prompts]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The now-active version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PromptVersion" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /prompts/{key}/render:
+    parameters:
+      - { in: path, name: key, required: true, schema: { type: string } }
+    post:
+      summary: Render a prompt version through ai-engine (deterministic)
+      tags: [Prompts]
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RenderPromptRequest" }
+      responses:
+        "200":
+          description: Rendered output.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RenderResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: Missing values for required variables (details list the names).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "502":
+          description: The AI engine is unavailable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+
+  /projects/{projectId}/conversations:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: List conversations in a project
+      tags: [Conversations]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Conversations (newest first).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  conversations:
+                    type: array
+                    items: { $ref: "#/components/schemas/Conversation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      summary: Create a conversation
+      tags: [Conversations]
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        "201":
+          description: The created conversation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /conversations/{conversationId}/messages:
+    parameters:
+      - { in: path, name: conversationId, required: true, schema: { type: string } }
+    get:
+      summary: List messages in a conversation (oldest first)
+      tags: [Conversations]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Messages.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items: { $ref: "#/components/schemas/Message" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /projects/{projectId}/runs:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: List runs in a project
+      tags: [Runs]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Runs (newest first).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runs:
+                    type: array
+                    items: { $ref: "#/components/schemas/Run" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    post:
+      summary: Start a run (requirement → Engineering Timeline)
+      tags: [Runs]
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartRunRequest" }
+      responses:
+        "202":
+          description: Run accepted; subscribe to `streamUrl` for live progress.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [run, streamUrl]
+                properties:
+                  run: { $ref: "#/components/schemas/Run" }
+                  streamUrl: { type: string }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /runs/{runId}:
+    parameters:
+      - { in: path, name: runId, required: true, schema: { type: string } }
+    get:
+      summary: Run summary + status
+      tags: [Runs]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /runs/{runId}/steps:
+    parameters:
+      - { in: path, name: runId, required: true, schema: { type: string } }
+    get:
+      summary: Timeline nodes (ordered)
+      tags: [Runs]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Steps in sequence order.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  steps:
+                    type: array
+                    items: { $ref: "#/components/schemas/RunStep" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /runs/{runId}/steps/{stepId}:
+    parameters:
+      - { in: path, name: runId, required: true, schema: { type: string } }
+      - { in: path, name: stepId, required: true, schema: { type: string } }
+    get:
+      summary: Node inspector payload
+      tags: [Runs]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The step.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunStep" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /runs/{runId}/stream:
+    parameters:
+      - { in: path, name: runId, required: true, schema: { type: string } }
+    get:
+      summary: SSE stream of the run's timeline (backfilled from Postgres, then live)
+      description: >
+        `text/event-stream`. Named events: `run.started`, `step.started`, `token`, `step.finished`,
+        `run.finished`, `error`, `tool.called`, `tool.result`, `tool.denied`, `approval.required`,
+        `approval.approved`, `approval.rejected`. On connect the server replays persisted events
+        (newer than `Last-Event-ID`) then streams live frames.
+      tags: [Runs]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: An event stream.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /runs/{runId}/cancel:
+    parameters:
+      - { in: path, name: runId, required: true, schema: { type: string } }
+    post:
+      summary: Cancel a pending/running run
+      tags: [Runs]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The cancelled run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /projects/{projectId}/approvals:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: Reviewer queue — approvals for a project (Milestone 24)
+      tags: [Approvals]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - in: query
+          name: status
+          required: false
+          schema: { $ref: "#/components/schemas/ApprovalStatus" }
+      responses:
+        "200":
+          description: Approvals (newest first), optionally filtered by status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approvals]
+                properties:
+                  approvals:
+                    type: array
+                    items: { $ref: "#/components/schemas/Approval" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /approvals/{approvalId}/decision:
+    parameters:
+      - { in: path, name: approvalId, required: true, schema: { type: string } }
+    post:
+      summary: Approve or reject a pending gate; approving resumes the run (Milestone 24)
+      tags: [Approvals]
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: The decided approval.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Approval" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /projects/{projectId}/dashboard:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: Aggregated project KPIs — runs, cost, roles, tools, evaluations, approvals (Milestone 27)
+      tags: [Dashboard]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Dashboard summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardSummary" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /projects/{projectId}/eval-suites:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: List a project's eval suites (Milestone 25)
+      tags: [Evaluation]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Suites (newest first).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suites]
+                properties:
+                  suites:
+                    type: array
+                    items: { $ref: "#/components/schemas/EvalSuite" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      summary: Create an eval suite (weighted rubric + pass threshold, Milestone 25)
+      tags: [Evaluation]
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateEvalSuiteRequest" }
+      responses:
+        "201":
+          description: The created suite.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalSuite" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /eval-suites/{suiteId}:
+    parameters:
+      - { in: path, name: suiteId, required: true, schema: { type: string } }
+    get:
+      summary: Get an eval suite (Milestone 25)
+      tags: [Evaluation]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The suite.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalSuite" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Update an eval suite (Milestone 25)
+      tags: [Evaluation]
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateEvalSuiteRequest" }
+      responses:
+        "200":
+          description: The updated suite.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalSuite" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /runs/{runId}/evaluate:
+    parameters:
+      - { in: path, name: runId, required: true, schema: { type: string } }
+    post:
+      summary: Evaluate a completed run against a suite via the LLM-as-judge (Milestone 25)
+      tags: [Evaluation]
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvaluateRunRequest" }
+      responses:
+        "201":
+          description: The persisted evaluation result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+    get:
+      summary: List a run's evaluation results (Milestone 25)
+      tags: [Evaluation]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Results (newest first).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalResultList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /projects/{projectId}/evaluations:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: List a project's evaluation results (Milestone 25)
+      tags: [Evaluation]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Results (newest first).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalResultList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /projects/{projectId}/search:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: Semantic search over project memory (pgvector, Milestone 8)
+      tags: [Memory]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: query, name: q, required: true, schema: { type: string, minLength: 1 } }
+        - in: query
+          name: sourceType
+          required: false
+          schema: { $ref: "#/components/schemas/SourceType" }
+        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        "200":
+          description: Ranked matches (cosine similarity).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchResults" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /run-steps/{stepId}/tool-calls:
+    parameters:
+      - { in: path, name: stepId, required: true, schema: { type: string } }
+    get:
+      summary: Tool-call trace for a step (Milestone 9)
+      tags: [Runs]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The step's tool calls (oldest first).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [toolCalls]
+                properties:
+                  toolCalls:
+                    type: array
+                    items: { $ref: "#/components/schemas/ToolCall" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /projects/{projectId}/events:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: Project activity feed over the append-only event store (Milestone 22)
+      tags: [Events]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: query, name: type, required: false, schema: { $ref: "#/components/schemas/EventType" } }
+        - { in: query, name: runId, required: false, schema: { type: string, minLength: 1, maxLength: 64 } }
+        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { in: query, name: cursor, required: false, schema: { type: string, pattern: "^[0-9]+$" }, description: Last event id already seen (keyset pagination). }
+      responses:
+        "200":
+          description: Newest-first page of durable events.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventFeed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /projects/{projectId}/memory/index:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    post:
+      summary: Index content into semantic memory (embed + upsert, contentHash dedup, Milestone 8)
+      tags: [Memory]
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IndexMemoryRequest" }
+      responses:
+        "200":
+          description: Counts of items embedded vs skipped (unchanged).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [indexed, skipped]
+                properties:
+                  indexed: { type: integer }
+                  skipped: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+  /projects/{projectId}/graph/search:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: Search the knowledge graph by function name / file path (Milestone 13)
+      tags: [Graph]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: query, name: q, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: Matching nodes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GraphSearchResults" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /projects/{projectId}/graph/overview:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+    get:
+      summary: Graph counts + most-called functions (Milestone 13)
+      tags: [Graph]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Overview.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GraphOverview" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /projects/{projectId}/graph/functions/{signatureId}/callers:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+      - { in: path, name: signatureId, required: true, schema: { type: string } }
+    get:
+      summary: Direct callers of a function (Milestone 13)
+      tags: [Graph]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Calling functions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GraphFunctionList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /projects/{projectId}/graph/functions/{signatureId}/callees:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+      - { in: path, name: signatureId, required: true, schema: { type: string } }
+    get:
+      summary: Direct callees of a function (Milestone 13)
+      tags: [Graph]
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Called functions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GraphFunctionList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /projects/{projectId}/graph/functions/{signatureId}/impact:
+    parameters:
+      - { in: path, name: projectId, required: true, schema: { type: string } }
+      - { in: path, name: signatureId, required: true, schema: { type: string } }
+    get:
+      summary: Transitive callers (blast radius) up to depth (Milestone 13)
+      tags: [Graph]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: query, name: depth, required: false, schema: { type: integer, minimum: 1, maximum: 5, default: 3 } }
+      responses:
+        "200":
+          description: Impacted (calling) functions with distance.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GraphImpactResults" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: rudra_sid
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 12, maxLength: 200 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        orgName: { type: string, minLength: 1, maxLength: 120 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1 }
+    AuthUser:
+      type: object
+      required: [id, email]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        name: { type: string, nullable: true }
+    Membership:
+      type: object
+      required: [orgId, role, org]
+      properties:
+        orgId: { type: string }
+        role: { type: string, enum: [OWNER, ADMIN, MEMBER] }
+        org:
+          type: object
+          required: [id, name, slug]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            slug: { type: string }
+    AuthResponse:
+      type: object
+      required: [user, memberships]
+      properties:
+        user: { $ref: "#/components/schemas/AuthUser" }
+        memberships:
+          type: array
+          items: { $ref: "#/components/schemas/Membership" }
+    MeResponse:
+      $ref: "#/components/schemas/AuthResponse"
+    CsrfResponse:
+      type: object
+      required: [csrfToken]
+      properties:
+        csrfToken: { type: string }
+    Organization:
+      type: object
+      required: [id, name, slug, role]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        role: { type: string, enum: [OWNER, ADMIN, MEMBER] }
+    Member:
+      type: object
+      required: [userId, email, role, joinedAt]
+      properties:
+        userId: { type: string }
+        email: { type: string, format: email }
+        name: { type: string, nullable: true }
+        role: { type: string, enum: [OWNER, ADMIN, MEMBER] }
+        joinedAt: { type: string, format: date-time }
+    UpdateOrgRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+    AddMemberRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    ChangeRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [OWNER, ADMIN, MEMBER] }
+    Project:
+      type: object
+      required: [id, orgId, name, slug, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        orgId: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateProjectRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 64 }
+        description: { type: string, maxLength: 500 }
+        slug:
+          type: string
+          maxLength: 48
+          pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    UpdateProjectRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 64 }
+        description: { type: string, nullable: true, maxLength: 500 }
+    Repository:
+      type: object
+      required: [id, projectId, provider, url, defaultBranch, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        provider: { type: string, enum: [GITHUB] }
+        url: { type: string, format: uri }
+        defaultBranch: { type: string }
+        externalId: { type: string, nullable: true }
+        lastSyncedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RepositoryValidation:
+      type: object
+      required: [repository, github]
+      properties:
+        repository: { $ref: "#/components/schemas/Repository" }
+        github:
+          type: object
+          required: [fullName, defaultBranch, private]
+          properties:
+            fullName: { type: string }
+            defaultBranch: { type: string }
+            private: { type: boolean }
+    GraphSyncSummary:
+      type: object
+      required: [filesScanned, filesChanged, filesDeleted, functionsUpserted]
+      properties:
+        filesScanned: { type: integer }
+        filesChanged: { type: integer }
+        filesDeleted: { type: integer }
+        functionsUpserted: { type: integer }
+    ConnectRepositoryRequest:
+      type: object
+      required: [url]
+      properties:
+        provider: { type: string, enum: [GITHUB], default: GITHUB }
+        url: { type: string, format: uri, maxLength: 500 }
+        defaultBranch: { type: string, minLength: 1, maxLength: 120 }
+    Integration:
+      type: object
+      description: Token-free view of a stored credential. The token itself is never returned.
+      required: [provider, createdAt, updatedAt]
+      properties:
+        provider: { type: string, enum: [GITHUB] }
+        last4: { type: string, nullable: true }
+        meta: { type: object, nullable: true, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SetIntegrationRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 1, maxLength: 500 }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  issue: { type: string }
+            requestId: { type: string }
+    RoleType:
+      type: string
+      enum: [PLANNER, ARCHITECT, BACKEND, FRONTEND, QA, SECURITY, DOCS, DEVOPS]
+    PromptVersion:
+      type: object
+      required: [id, key, version, content, variables, isActive, createdAt]
+      properties:
+        id: { type: string }
+        key: { type: string }
+        version: { type: integer }
+        roleType: { $ref: "#/components/schemas/RoleType" }
+        content: { type: string }
+        variables:
+          type: array
+          items: { type: string }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    PromptKey:
+      type: object
+      required: [key, latestVersion, versionCount]
+      properties:
+        key: { type: string }
+        roleType: { $ref: "#/components/schemas/RoleType" }
+        activeVersion: { type: integer, nullable: true }
+        latestVersion: { type: integer }
+        versionCount: { type: integer }
+    CreatePromptRequest:
+      type: object
+      required: [key, content]
+      properties:
+        key: { type: string, maxLength: 120 }
+        roleType: { $ref: "#/components/schemas/RoleType" }
+        content: { type: string, minLength: 1, maxLength: 20000 }
+    RenderPromptRequest:
+      type: object
+      properties:
+        variables:
+          type: object
+          additionalProperties: { type: string }
+        version: { type: integer, minimum: 1 }
+    RenderResult:
+      type: object
+      required: [key, version, rendered]
+      properties:
+        key: { type: string }
+        version: { type: integer }
+        rendered: { type: string }
+    Conversation:
+      type: object
+      required: [id, projectId, userId, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        userId: { type: string }
+        title: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    MessageRole:
+      type: string
+      enum: [USER, ASSISTANT, SYSTEM, TOOL]
+    Message:
+      type: object
+      required: [id, conversationId, role, content, createdAt]
+      properties:
+        id: { type: string }
+        conversationId: { type: string }
+        role: { $ref: "#/components/schemas/MessageRole" }
+        content: { type: string }
+        tokens: { type: integer, nullable: true }
+        agentId: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    RunStatus:
+      type: string
+      enum:
+        [PENDING, RUNNING, AWAITING_APPROVAL, APPROVED, REJECTED, COMPLETED, FAILED, CANCELLED]
+    StepStatus:
+      type: string
+      enum: [PENDING, RUNNING, SUCCEEDED, FAILED, SKIPPED]
+    StartRunRequest:
+      type: object
+      required: [requirement]
+      properties:
+        requirement: { type: string, minLength: 1, maxLength: 8000 }
+        conversationId: { type: string }
+        roleFlow:
+          type: array
+          minItems: 1
+          maxItems: 12
+          description: >-
+            Optional ordered override of the Planner's role decomposition (Milestone 14, Level 11
+            §3). PLANNER is implicit and not allowed here.
+          items:
+            type: string
+            enum: [ARCHITECT, BACKEND, FRONTEND, QA, SECURITY, DOCS, DEVOPS]
+        requireApproval:
+          type: boolean
+          default: false
+          description: >-
+            Gate the Planner's plan behind a human approval before any building role runs
+            (Milestone 24). The run pauses at AWAITING_APPROVAL until a reviewer decides.
+    ApprovalStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED]
+    ApprovalPlanStep:
+      type: object
+      required: [roleType, title]
+      properties:
+        roleType: { type: string }
+        title: { type: string }
+    Approval:
+      type: object
+      required: [id, runId, projectId, status, kind, plan, requirement, requestedAt, createdAt]
+      properties:
+        id: { type: string }
+        runId: { type: string }
+        projectId: { type: string }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        kind: { type: string, description: "Gate kind (M24: PLAN)." }
+        plan:
+          type: array
+          items: { $ref: "#/components/schemas/ApprovalPlanStep" }
+        requirement: { type: string }
+        reason: { type: string, nullable: true }
+        decidedById: { type: string, nullable: true }
+        requestedAt: { type: string, format: date-time }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    ApprovalDecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVED, REJECTED] }
+        reason: { type: string, maxLength: 2000 }
+    EvalCriterion:
+      type: object
+      required: [key, description, weight]
+      properties:
+        key: { type: string, description: "Lower-case dotted key, e.g. correctness." }
+        description: { type: string }
+        weight: { type: number, description: "Relative weight in the overall (default 1)." }
+    EvalCriterionInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, pattern: "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$", maxLength: 60 }
+        description: { type: string, maxLength: 500 }
+        weight: { type: number, exclusiveMinimum: 0, maximum: 100, default: 1 }
+    EvalSuite:
+      type: object
+      required: [id, projectId, name, criteria, passThreshold, createdById, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        criteria:
+          type: array
+          items: { $ref: "#/components/schemas/EvalCriterion" }
+        passThreshold: { type: number, description: "PASS bar for the weighted overall (0–5)." }
+        createdById: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateEvalSuiteRequest:
+      type: object
+      required: [name, criteria]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        criteria:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/EvalCriterionInput" }
+        passThreshold: { type: number, minimum: 0, maximum: 5, default: 3 }
+    UpdateEvalSuiteRequest:
+      type: object
+      description: "Partial update; at least one field required."
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 2000, nullable: true }
+        criteria:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/EvalCriterionInput" }
+        passThreshold: { type: number, minimum: 0, maximum: 5 }
+    EvaluateRunRequest:
+      type: object
+      required: [suiteId]
+      properties:
+        suiteId: { type: string, minLength: 1 }
+    EvalScore:
+      type: object
+      required: [key, score, rationale]
+      properties:
+        key: { type: string }
+        score: { type: number, nullable: true, description: "0–5, or null when the criterion was unscored." }
+        rationale: { type: string }
+    EvalResult:
+      type: object
+      required: [id, suiteId, suiteName, runId, verdict, scores, createdById, createdAt]
+      properties:
+        id: { type: string }
+        suiteId: { type: string }
+        suiteName: { type: string }
+        runId: { type: string }
+        overallScore: { type: number, nullable: true }
+        passed: { type: boolean, nullable: true }
+        verdict: { type: string, enum: [PASS, FAIL, UNSCORED] }
+        scores:
+          type: array
+          items: { $ref: "#/components/schemas/EvalScore" }
+        summary: { type: string, nullable: true }
+        provider: { type: string, nullable: true }
+        model: { type: string, nullable: true }
+        createdById: { type: string }
+        createdAt: { type: string, format: date-time }
+    EvalResultList:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/EvalResult" }
+    Run:
+      type: object
+      required: [id, projectId, requirement, status, totalCost, createdById, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        conversationId: { type: string, nullable: true }
+        requirement: { type: string }
+        status: { $ref: "#/components/schemas/RunStatus" }
+        startedAt: { type: string, format: date-time, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        totalCost: { type: string }
+        createdById: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RunStep:
+      type: object
+      required: [id, runId, roleType, sequence, title, status, cost, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        runId: { type: string }
+        roleType: { $ref: "#/components/schemas/RoleType" }
+        sequence: { type: integer }
+        title: { type: string }
+        status: { $ref: "#/components/schemas/StepStatus" }
+        promptId: { type: string, nullable: true }
+        input: { nullable: true }
+        output: { nullable: true }
+        reasoningSummary: { type: string, nullable: true }
+        cost: { type: string }
+        latencyMs: { type: integer, nullable: true }
+        startedAt: { type: string, format: date-time, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ToolCallStatus:
+      type: string
+      enum: [PENDING, RUNNING, SUCCEEDED, FAILED, TIMEOUT, DENIED]
+    ToolCall:
+      type: object
+      required: [id, toolName, status, permissionGranted, createdAt]
+      properties:
+        id: { type: string }
+        toolName: { type: string }
+        status: { $ref: "#/components/schemas/ToolCallStatus" }
+        permissionGranted: { type: boolean }
+        input: {}
+        output: {}
+        latencyMs: { type: integer, nullable: true }
+        error: { type: string, nullable: true }
+        startedAt: { type: string, format: date-time, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    EventType:
+      type: string
+      enum:
+        [
+          RunStarted,
+          AgentStarted,
+          PromptSent,
+          ModelReturned,
+          ToolCalled,
+          ToolResult,
+          PermissionDenied,
+          StepEvaluated,
+          AgentFinished,
+          ApprovalRequired,
+          HumanApproved,
+          HumanRejected,
+          GraphUpdated,
+          RunFinished,
+          RunFailed,
+        ]
+    ActorType:
+      type: string
+      enum: [SYSTEM, USER, ROLE]
+    Event:
+      type: object
+      required: [id, type, actorType, payload, createdAt]
+      properties:
+        id: { type: string, description: Append-only event id (also the SSE Last-Event-ID). }
+        type: { $ref: "#/components/schemas/EventType" }
+        actorType: { $ref: "#/components/schemas/ActorType" }
+        actorId: { type: string, nullable: true }
+        runId: { type: string, nullable: true }
+        runStepId: { type: string, nullable: true }
+        payload: {}
+        createdAt: { type: string, format: date-time }
+    EventFeed:
+      type: object
+      required: [events, nextCursor]
+      properties:
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/Event" }
+        nextCursor: { type: string, nullable: true }
+    SourceType:
+      type: string
+      enum: [CODE, DOC, MESSAGE, APISPEC]
+    IndexMemoryRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [sourceType, sourceId, content]
+            properties:
+              sourceType: { $ref: "#/components/schemas/SourceType" }
+              sourceId: { type: string, minLength: 1, maxLength: 1024 }
+              content: { type: string, minLength: 1, maxLength: 100000 }
+    SearchHit:
+      type: object
+      required: [sourceType, sourceId, score, snippet]
+      properties:
+        sourceType: { $ref: "#/components/schemas/SourceType" }
+        sourceId: { type: string }
+        score: { type: number }
+        snippet: { type: string }
+    SearchResults:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/SearchHit" }
+        nextCursor: { type: string, nullable: true }
+    GraphFunctionRef:
+      type: object
+      required: [signatureId, name, path]
+      properties:
+        signatureId: { type: string }
+        name: { type: string }
+        path: { type: string, nullable: true }
+        visibility: { type: string }
+    GraphFunctionList:
+      type: object
+      required: [functions]
+      properties:
+        functions:
+          type: array
+          items: { $ref: "#/components/schemas/GraphFunctionRef" }
+    GraphImpactResults:
+      type: object
+      required: [functions]
+      properties:
+        functions:
+          type: array
+          items:
+            allOf:
+              - { $ref: "#/components/schemas/GraphFunctionRef" }
+              - type: object
+                required: [distance]
+                properties:
+                  distance: { type: integer }
+    GraphSearchResults:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [kind, id, name, path]
+            properties:
+              kind: { type: string, enum: [function, file] }
+              id: { type: string }
+              name: { type: string }
+              path: { type: string, nullable: true }
+    GraphOverview:
+      type: object
+      required: [files, functions, calls, topFunctions]
+      properties:
+        files: { type: integer }
+        functions: { type: integer }
+        calls: { type: integer }
+        topFunctions:
+          type: array
+          items:
+            type: object
+            required: [signatureId, name, callers]
+            properties:
+              signatureId: { type: string }
+              name: { type: string }
+              callers: { type: integer }
+    DashboardSummary:
+      type: object
+      required: [runs, cost, roles, tools, evaluations, approvals]
+      properties:
+        runs:
+          type: object
+          required: [total, active, last30d, completed, failed, successRate, byStatus]
+          properties:
+            total: { type: integer }
+            active: { type: integer }
+            last30d: { type: integer }
+            completed: { type: integer }
+            failed: { type: integer }
+            successRate: { type: number, nullable: true }
+            byStatus:
+              type: object
+              additionalProperties: { type: integer }
+        cost:
+          type: object
+          required: [total, byRole]
+          properties:
+            total: { type: number }
+            byRole:
+              type: array
+              items:
+                type: object
+                required: [roleType, cost]
+                properties:
+                  roleType: { $ref: "#/components/schemas/RoleType" }
+                  cost: { type: number }
+        roles:
+          type: array
+          items:
+            type: object
+            required: [roleType, steps, succeeded, failed, avgLatencyMs, cost]
+            properties:
+              roleType: { $ref: "#/components/schemas/RoleType" }
+              steps: { type: integer }
+              succeeded: { type: integer }
+              failed: { type: integer }
+              avgLatencyMs: { type: integer, nullable: true }
+              cost: { type: number }
+        tools:
+          type: array
+          items:
+            type: object
+            required: [toolName, calls, failed]
+            properties:
+              toolName: { type: string }
+              calls: { type: integer }
+              failed: { type: integer }
+        evaluations:
+          type: object
+          required: [total, passed, failed, unscored, passRate, avgScore]
+          properties:
+            total: { type: integer }
+            passed: { type: integer }
+            failed: { type: integer }
+            unscored: { type: integer }
+            passRate: { type: number, nullable: true }
+            avgScore: { type: number, nullable: true }
+        approvals:
+          type: object
+          required: [pending]
+          properties:
+            pending: { type: integer }
+  responses:
+    ValidationFailed:
+      description: Request failed validation
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Conflict:
+      description: Conflict
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Unauthenticated:
+      description: Missing or invalid session
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Forbidden:
+      description: Authenticated but not permitted (e.g. missing/invalid CSRF token)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    RateLimited:
+      description: Too many requests
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    UpstreamError:
+      description: An upstream dependency (e.g. ai-engine) was unreachable or errored
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }

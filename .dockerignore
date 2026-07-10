@@ -1,0 +1,21 @@
+# Keep the Docker build context small and reproducible (Milestone 28).
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/*.pyc
+.git
+.gitignore
+**/.turbo
+**/coverage
+# Local secrets + state — never bake into an image.
+.env
+.env.*
+!.env.example
+!.env.prod.example
+# Runtime data that must not leak into images.
+.rudra-workspaces
+infra-backups
+# Editor/OS noise.
+**/.DS_Store
+**/*.log

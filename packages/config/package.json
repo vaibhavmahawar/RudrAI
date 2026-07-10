@@ -1,0 +1,21 @@
+{
+  "name": "@rudra/config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./eslint": "./eslint-preset.js",
+    "./prettier": "./prettier.config.js"
+  },
+  "scripts": {
+    "lint": "echo \"(config) no lint\"",
+    "typecheck": "echo \"(config) no typecheck\"",
+    "test": "echo \"(config) no tests\""
+  },
+  "dependencies": {
+    "@eslint/js": "9.13.0",
+    "eslint": "9.13.0",
+    "typescript-eslint": "8.11.0"
+  }
+}
