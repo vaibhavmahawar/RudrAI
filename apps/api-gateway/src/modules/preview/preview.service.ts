@@ -2,11 +2,9 @@ import { MembershipRole, type PrismaClient } from "@rudra/db";
 import { AppError, ErrorCode, type Logger } from "@rudra/shared";
 import { assertRole } from "../../lib/authorize.js";
 import type {
-  GitHubPushResult,
   McpRuntimeClient,
   PreviewInfo,
   PreviewStatus,
-  PushInput,
 } from "../../lib/mcp-runtime.client.js";
 
 /**
@@ -60,32 +58,6 @@ export class PreviewService {
     }
     this.log.info("workspace archived", { projectId, runId, bytes: result.data.length });
     return result.data;
-  }
-
-  /** Publish the run's generated project to a fresh GitHub repo under the connected token (P3). */
-  async pushToGitHub(
-    userId: string,
-    projectId: string,
-    runId: string,
-    input: PushInput,
-  ): Promise<GitHubPushResult> {
-    await this.assertRunAccess(userId, projectId, runId);
-    const outcome = await this.mcp.pushToGitHub(projectId, runId, input);
-    if (!outcome) throw new AppError(ErrorCode.UPSTREAM_ERROR, "The preview runtime is unavailable.");
-    if (outcome.status === "no_integration") {
-      throw new AppError(
-        ErrorCode.VALIDATION_FAILED,
-        "Connect a GitHub token in project settings before publishing.",
-      );
-    }
-    if (outcome.status === "not_found") {
-      throw new AppError(ErrorCode.NOT_FOUND, "This run hasn't produced any files to publish.");
-    }
-    if (outcome.status === "github_error") {
-      throw new AppError(ErrorCode.UPSTREAM_ERROR, `GitHub rejected the push: ${outcome.message}`);
-    }
-    this.log.info("project pushed to github", { projectId, runId, repo: outcome.result.repo });
-    return outcome.result;
   }
 
   /** Caller must be a project member and the run must belong to that project; returns the run. */

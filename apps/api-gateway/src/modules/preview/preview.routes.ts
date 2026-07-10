@@ -1,5 +1,4 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { z } from "zod";
 import type { Logger } from "@rudra/shared";
 import type { Env } from "../../config/env.js";
 import { HttpMcpRuntimeClient, type McpRuntimeClient } from "../../lib/mcp-runtime.client.js";
@@ -10,16 +9,6 @@ interface RunParams {
   projectId: string;
   runId: string;
 }
-
-const pushBody = z.object({
-  name: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z0-9._-]+$/, "Repo name may only contain letters, digits, . _ -")
-    .max(100)
-    .optional(),
-  private: z.boolean().optional(),
-});
 
 /**
  * Preview/Run stage routes (post-M30). Start/stop are authenticated mutations (CSRF); status is a
@@ -75,21 +64,6 @@ export function registerPreviewRoutes(
             .header("content-type", "application/zip")
             .header("content-disposition", `attachment; filename="rudra-${runId}.zip"`)
             .send(zip);
-        },
-      );
-      scope.post(
-        "/:projectId/runs/:runId/github/push",
-        { preHandler: [requireAuth, requireCsrf] },
-        async (request: FastifyRequest, reply: FastifyReply) => {
-          const { projectId, runId } = request.params as RunParams;
-          const input = pushBody.parse(request.body);
-          const result = await service.pushToGitHub(
-            request.session!.userId,
-            projectId,
-            runId,
-            input,
-          );
-          await reply.status(200).send(result);
         },
       );
       done();

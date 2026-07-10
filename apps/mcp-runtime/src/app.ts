@@ -1,13 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import Redis from "ioredis";
 import { getPrisma, type PrismaClient } from "@rudra/db";
-import {
-  createLogger,
-  SecretBox,
-  HttpGitHubClient,
-  type GitHubPublishClient,
-  type GitHubToolClient,
-} from "@rudra/shared";
+import { createLogger } from "@rudra/shared";
 import type { Env } from "./config/env.js";
 import { registerErrorHandler } from "./lib/errors.js";
 import { makeRequireInternalToken } from "./lib/auth.js";
@@ -16,8 +10,6 @@ import { ToolRegistry } from "./registry/index.js";
 import { registerMockTools } from "./tools/mock.js";
 import { registerFilesystemTools } from "./tools/filesystem/index.js";
 import { registerProcTools } from "./tools/proc/index.js";
-import { registerGitHubTools } from "./tools/github/index.js";
-import { GitHubResolver } from "./tools/github/resolver.js";
 import { ToolCallsRepository } from "./repository/tool-calls.repository.js";
 import { ToolExecutor } from "./execution/executor.js";
 import { registerToolRoutes } from "./modules/tools/tools.routes.js";
@@ -31,8 +23,6 @@ export interface AppDeps {
   redis?: Redis;
   registry?: ToolRegistry;
   events?: ToolEventsEmitter;
-  github?: GitHubToolClient;
-  githubPublish?: GitHubPublishClient;
 }
 
 /**
@@ -50,16 +40,11 @@ export function buildApp(env: Env, deps: AppDeps = {}): FastifyInstance {
   const redis =
     deps.redis ?? new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 3 });
 
-  const githubResolver = new GitHubResolver(prisma, new SecretBox(env.INTEGRATION_ENC_KEY));
-  const githubPublish = deps.githubPublish ?? new HttpGitHubClient();
-
   const registry = deps.registry ?? new ToolRegistry();
   if (!deps.registry) {
     registerMockTools(registry);
     registerFilesystemTools(registry, env.WORKSPACE_ROOT);
     registerProcTools(registry, env.WORKSPACE_ROOT, env.PROC_ALLOWLIST.split(","));
-    const github = deps.github ?? new HttpGitHubClient();
-    registerGitHubTools(registry, github, githubResolver);
   }
 
   const events = deps.events ?? new ToolEvents(prisma, redis, log);
@@ -76,12 +61,8 @@ export function buildApp(env: Env, deps: AppDeps = {}): FastifyInstance {
   const preview = new PreviewManager(env.WORKSPACE_ROOT, env.PREVIEW_PUBLIC_HOST, env.PREVIEW_BIND_HOST);
   registerPreviewRoutes(app, preview, requireInternalToken);
 
-  // Workspace lifecycle + output: seed a stack skeleton (P0), export as .zip, publish to GitHub (P3).
-  registerWorkspaceRoutes(
-    app,
-    { workspaceRoot: env.WORKSPACE_ROOT, githubResolver, github: githubPublish },
-    requireInternalToken,
-  );
+  // Workspace lifecycle + output: seed a stack skeleton (P0) and export as .zip (P3).
+  registerWorkspaceRoutes(app, { workspaceRoot: env.WORKSPACE_ROOT }, requireInternalToken);
   app.addHook("onClose", async () => {
     await preview.stopAll();
   });

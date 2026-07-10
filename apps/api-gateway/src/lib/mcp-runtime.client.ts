@@ -43,25 +43,6 @@ export interface SeedWorkspaceResult {
 /** `ok` ⇒ zip bytes; `not_found` ⇒ no workspace; `null` ⇒ runtime unreachable. */
 export type ArchiveResult = { status: "ok"; data: Buffer } | { status: "not_found" } | null;
 
-export interface GitHubPushResult {
-  owner: string;
-  repo: string;
-  url: string;
-  branch: string;
-}
-
-export type PushOutcome =
-  | { status: "ok"; result: GitHubPushResult }
-  | { status: "no_integration" }
-  | { status: "not_found" }
-  | { status: "github_error"; message: string }
-  | null;
-
-export interface PushInput {
-  name?: string;
-  private?: boolean;
-}
-
 export interface McpRuntimeClient {
   /**
    * Seed a run's workspace with its stack skeleton before any role runs. `null` ⇒ runtime
@@ -83,8 +64,6 @@ export interface McpRuntimeClient {
   stopPreview(projectId: string, runId: string): Promise<{ stopped: boolean } | null>;
   /** Download the run's generated source as a zip archive. */
   downloadArchive(projectId: string, runId: string): Promise<ArchiveResult>;
-  /** Publish the run's generated project to a fresh GitHub repo. */
-  pushToGitHub(projectId: string, runId: string, input: PushInput): Promise<PushOutcome>;
 }
 
 type FetchLike = typeof fetch;
@@ -170,33 +149,6 @@ export class HttpMcpRuntimeClient implements McpRuntimeClient {
       if (res.status === 404) return { status: "not_found" };
       if (!res.ok) return null;
       return { status: "ok", data: Buffer.from(await res.arrayBuffer()) };
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  async pushToGitHub(projectId: string, runId: string, input: PushInput): Promise<PushOutcome> {
-    const controller = new AbortController();
-    // Creating a repo + pushing every file is a multi-request GitHub round-trip; give it room.
-    const timer = setTimeout(() => controller.abort(), 120000);
-    try {
-      const res = await this.fetchImpl(this.url("/internal/github/push"), {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-internal-token": this.internalToken },
-        body: JSON.stringify({ projectId, runId, name: input.name, private: input.private }),
-        signal: controller.signal,
-      });
-      const body = (await res.json().catch(() => null)) as
-        | (GitHubPushResult & { error?: string; message?: string })
-        | null;
-      if (res.ok && body) return { status: "ok", result: body };
-      if (res.status === 400 && body?.error === "no_github_integration") {
-        return { status: "no_integration" };
-      }
-      if (res.status === 404) return { status: "not_found" };
-      return { status: "github_error", message: body?.message ?? "GitHub push failed" };
     } catch {
       return null;
     } finally {
