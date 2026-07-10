@@ -13,23 +13,19 @@ from typing import Any
 from app.models.base import CompleteOptions, Message, ModelProvider
 from app.tools.mcp_client import McpClient
 
-# The eight Engineering Roles (Level 11 §4); mirrors the Prisma `RoleType` enum.
+# The lean Engineering Role set; a subset of the Prisma `RoleType` enum (the enum retains the
+# historical values, but only these are schedulable).
 ROLE_TYPES: tuple[str, ...] = (
     "PLANNER",
     "ARCHITECT",
     "BACKEND",
     "FRONTEND",
-    "QA",
-    "SECURITY",
-    "DOCS",
-    "DEVOPS",
 )
 
-# Default role flow when the Planner has no explicit `roleFlow` and no usable model output
-# (Level 11 §3). Lean, single-builder default: a design brief then the Builder (Frontend) that owns
-# the whole app — the fewest steps that ship a runnable, previewable app. BACKEND is added by the
-# Planner only when a server is truly needed; the optional review/ops roles (QA/SECURITY/DOCS and
-# DEVOPS) are opt-in via an explicit roleFlow, not part of the default path.
+# Default role flow when the Planner has no explicit `roleFlow` and no usable model output.
+# Single-builder default: a design brief then the Builder (Frontend) that owns the whole app — the
+# fewest steps that ship a runnable, previewable app. BACKEND is added by the Planner only when a
+# server is truly needed.
 DEFAULT_FLOW: tuple[str, ...] = (
     "ARCHITECT",
     "FRONTEND",

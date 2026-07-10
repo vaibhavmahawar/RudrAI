@@ -1,7 +1,6 @@
-"""Shared base for tool-using, code-writing roles (Level 11 §4). Backend/Frontend (and later
-QA/Security/Docs/DevOps) differ only by prompt, default title, and tool allowlist — the MCP
-tool-calling loop (Level 8 §6), graph-context formatting, written-file collection, and result shape
-are identical. A concrete role is therefore "a prompt + an allowlist"."""
+"""Shared base for tool-using, code-writing roles (Level 11 §4). Backend and Frontend differ only by
+prompt, default title, and tool allowlist — the MCP tool-calling loop (Level 8 §6), written-file
+collection, and result shape are identical. A concrete role is therefore "a prompt + an allowlist"."""
 
 from __future__ import annotations
 

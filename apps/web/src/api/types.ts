@@ -75,15 +75,7 @@ export interface Integration {
   updatedAt: string;
 }
 
-export type RoleType =
-  | "PLANNER"
-  | "ARCHITECT"
-  | "BACKEND"
-  | "FRONTEND"
-  | "QA"
-  | "SECURITY"
-  | "DOCS"
-  | "DEVOPS";
+export type RoleType = "PLANNER" | "ARCHITECT" | "BACKEND" | "FRONTEND";
 
 export interface PromptVersion {
   id: string;

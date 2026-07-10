@@ -294,9 +294,9 @@ describe("RunsService.executeRun (M14 orchestrator)", () => {
   it("honors an explicit roleFlow override", async () => {
     const { f, service } = setup();
     const run = f.makeRun();
-    await service.executeRun(run.id, [RoleType.QA, RoleType.SECURITY]);
+    await service.executeRun(run.id, [RoleType.FRONTEND, RoleType.BACKEND]);
 
-    expect(stepRoles(f)).toEqual([RoleType.PLANNER, RoleType.QA, RoleType.SECURITY]);
+    expect(stepRoles(f)).toEqual([RoleType.PLANNER, RoleType.FRONTEND, RoleType.BACKEND]);
   });
 
   it("drops unknown roles and PLANNER from the Planner's plan", async () => {
@@ -304,13 +304,13 @@ describe("RunsService.executeRun (M14 orchestrator)", () => {
       plan: [
         { roleType: "BOGUS", title: "nope" },
         { roleType: RoleType.PLANNER, title: "loop" },
-        { roleType: RoleType.DOCS, title: "docs" },
+        { roleType: RoleType.FRONTEND, title: "build" },
       ],
     });
     const run = f.makeRun();
     await service.executeRun(run.id);
 
-    expect(stepRoles(f)).toEqual([RoleType.PLANNER, RoleType.DOCS]);
+    expect(stepRoles(f)).toEqual([RoleType.PLANNER, RoleType.FRONTEND]);
   });
 
   it("emits AgentStarted/AgentFinished per step then RunFinished, plus live tokens", async () => {

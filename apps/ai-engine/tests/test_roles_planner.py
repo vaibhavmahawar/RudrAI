@@ -51,12 +51,12 @@ def test_planner_honors_role_flow_over_the_model() -> None:
         PlannerRole().run(
             provider,
             "m",
-            RoleContext(requirement="x", role_flow=["QA", "DOCS", "PLANNER", "bogus"]),
+            RoleContext(requirement="x", role_flow=["FRONTEND", "BACKEND", "PLANNER", "bogus"]),
             CompleteOptions(),
         )
     )
     # PLANNER and unknown roles are stripped; order preserved.
-    assert [s["roleType"] for s in _plan(result.output)] == ["QA", "DOCS"]
+    assert [s["roleType"] for s in _plan(result.output)] == ["FRONTEND", "BACKEND"]
 
 
 def test_planner_falls_back_to_default_flow_on_unparseable_output() -> None:
@@ -80,8 +80,7 @@ def test_generic_role_returns_content() -> None:
 
 def test_resolve_role() -> None:
     assert isinstance(resolve_role("PLANNER"), PlannerRole)
-    # All role types are real as of M21; unknown types still raise (per-type coverage lives in
-    # test_roles_devops.py::test_all_role_types_resolve_to_real_roles).
+    # Every schedulable role type resolves to a real implementation; unknown types raise.
     assert resolve_role("backend").role_type == "BACKEND"
     try:
         resolve_role("nope")

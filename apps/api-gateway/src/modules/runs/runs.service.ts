@@ -114,22 +114,14 @@ const MAX_STEP_ATTEMPTS = 3;
 /** Safety cap on plan length so a pathological Planner output can't spawn unbounded steps. */
 const MAX_PLAN_STEPS = 12;
 /**
- * Roles that actually build the app. In the default path we keep only these — a design brief plus a
- * single Builder (Frontend) that owns the whole app, with Backend only when the plan calls for it.
- * The optional review/ops roles (QA/SECURITY/DOCS/DEVOPS) are opt-in via an explicit roleFlow; they
- * are non-blocking and never edit built code, so they can't break a working app.
+ * Roles that actually build the app: a design brief plus a single Builder (Frontend) that owns the
+ * whole app, with Backend only when the plan calls for it. Used as a safety net to trim any role a
+ * drifting Planner might emit that isn't part of the lean build path.
  */
 const BUILD_ROLES: ReadonlySet<RoleType> = new Set([
   RoleType.ARCHITECT,
   RoleType.BACKEND,
   RoleType.FRONTEND,
-]);
-/** Roles whose failure must NOT fail the run (they're optional polish, run after the app is built). */
-const OPTIONAL_ROLES: ReadonlySet<RoleType> = new Set([
-  RoleType.QA,
-  RoleType.SECURITY,
-  RoleType.DOCS,
-  RoleType.DEVOPS,
 ]);
 /**
  * Fallback plan when the Planner returns no usable steps (malformed JSON, empty array). Without this
@@ -220,9 +212,8 @@ export class RunsService {
   ) {}
 
   /**
-   * Code-writing roles (and the Fixer repair step) get the stronger `codingModel`; everyone else —
-   * planning, QA, security, docs, devops — uses the default. Keeps the expensive model where output
-   * quality moves the needle without paying for it on every step.
+   * Code-writing roles (and the Fixer repair step) get the stronger `codingModel`; the Planner uses
+   * the default. Keeps the expensive model where output quality moves the needle.
    */
   private modelForRole(roleType: RoleType, task?: string): string {
     if (task === "repair") return this.codingModel;
@@ -324,9 +315,8 @@ export class RunsService {
         this.log.warn("planner returned empty plan; using fallback", { runId: run.id });
         plan = FALLBACK_PLAN;
       }
-      // Default path: keep only the build roles so a drifting Planner can't re-add the optional
-      // review/ops roles that slow the run and risk editing built code. The full team is opt-in via
-      // an explicit roleFlow (which the caller passes through untouched).
+      // Default path: keep only the build roles so a drifting Planner can't add anything outside the
+      // lean build path. An explicit roleFlow is passed through untouched.
       if (!roleFlow || roleFlow.length === 0) {
         const lean = plan.filter((s) => BUILD_ROLES.has(s.roleType));
         if (lean.length > 0 && lean.length !== plan.length) {
@@ -404,15 +394,6 @@ export class RunsService {
       });
       sequence += 1;
       if (!roleStep.ok) {
-        // Optional roles (QA/SECURITY/DOCS/DEVOPS) are polish that runs after the app is built — a
-        // failure there must not sink an otherwise-working run. Only a build role failing is fatal.
-        if (OPTIONAL_ROLES.has(planStep.roleType)) {
-          this.log.warn("optional role failed; continuing", {
-            runId: run.id,
-            roleType: planStep.roleType,
-          });
-          continue;
-        }
         await this.failRun(run, "A role step failed.");
         return;
       }
