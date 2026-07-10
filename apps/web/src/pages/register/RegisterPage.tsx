@@ -20,7 +20,7 @@ export function RegisterPage(): JSX.Element {
     e.preventDefault();
     register.mutate(
       { email, password, name: name || undefined },
-      { onSuccess: () => navigate("/dashboard", { replace: true }) },
+      { onSuccess: () => navigate("/projects", { replace: true }) },
     );
   }
 

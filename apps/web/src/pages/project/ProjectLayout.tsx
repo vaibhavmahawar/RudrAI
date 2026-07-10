@@ -7,8 +7,6 @@ const TABS = [
   { to: "overview", label: "Overview" },
   { to: "roles", label: "Roles" },
   { to: "runs", label: "Runs" },
-  { to: "graph", label: "Graph" },
-  { to: "eval", label: "Eval" },
   { to: "activity", label: "Activity" },
   { to: "approvals", label: "Approvals" },
   { to: "settings", label: "Settings" },
@@ -44,8 +42,8 @@ export function ProjectLayout(): JSX.Element {
           </NavLink>
           <ProjectSwitcher orgId={project.data.orgId} currentId={project.data.id} />
         </div>
-        <NavLink className="btn-ghost" to="/dashboard">
-          Dashboard
+        <NavLink className="btn-ghost" to="/projects">
+          Projects
         </NavLink>
       </header>
 

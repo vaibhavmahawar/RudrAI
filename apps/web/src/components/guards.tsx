@@ -23,6 +23,6 @@ export function RequireAuth({ children }: { children: ReactNode }): JSX.Element 
 export function RedirectIfAuthed({ children }: { children: ReactNode }): JSX.Element {
   const status = useAuthStore((s) => s.status);
   if (status === "loading") return <Splash />;
-  if (status === "authenticated") return <Navigate to="/dashboard" replace />;
+  if (status === "authenticated") return <Navigate to="/projects" replace />;
   return <>{children}</>;
 }

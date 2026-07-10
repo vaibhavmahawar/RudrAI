@@ -21,10 +21,10 @@ export function RunsListPage(): JSX.Element {
   const startRun = useStartRun(project.id);
   const stacks = useStacks();
   const [requirement, setRequirement] = useState("");
+  const [requireApproval, setRequireApproval] = useState(true);
   // Default to a single, seeded, self-contained app (React+Vite) rather than "auto": auto seeds
   // nothing and lets roles diverge into an incoherent multi-service layout. A concrete stack gives
-  // every run a runnable skeleton and one coherent target. This is only the starting hint — the
-  // agent always proposes a stack at the approval gate, where the user confirms or changes it.
+  // every run a runnable skeleton and one coherent target.
   const [stack, setStack] = useState("react_vite");
 
   // Group presets by category for a readable <optgroup> dropdown.
@@ -44,10 +44,8 @@ export function RunsListPage(): JSX.Element {
     e.preventDefault();
     const text = requirement.trim();
     if (!text) return;
-    // Always gate: the agent proposes a stack and the user approves/changes it with one tap before
-    // any building role runs.
     startRun.mutate(
-      { requirement: text, requireApproval: true, stack },
+      { requirement: text, requireApproval, stack },
       {
         onSuccess: () => setRequirement(""),
       },
@@ -73,7 +71,7 @@ export function RunsListPage(): JSX.Element {
             <p className="form-error">{(startRun.error as ApiError).message}</p>
           )}
           <label className="stack-select">
-            <span className="stack-select-label">Preferred stack (the agent proposes, you approve)</span>
+            <span className="stack-select-label">Target stack</span>
             <select
               className="input"
               value={stack}
@@ -98,9 +96,14 @@ export function RunsListPage(): JSX.Element {
               </span>
             )}
           </label>
-          <p className="approval-note">
-            The agent proposes a stack &amp; plan for your approval before building starts.
-          </p>
+          <label className="approval-note" style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+            <input
+              type="checkbox"
+              checked={requireApproval}
+              onChange={(e) => setRequireApproval(e.target.checked)}
+            />
+            <span>Review the plan before building starts</span>
+          </label>
           <button className="btn" type="submit" disabled={startRun.isPending}>
             {startRun.isPending ? "Starting…" : "Start run"}
           </button>

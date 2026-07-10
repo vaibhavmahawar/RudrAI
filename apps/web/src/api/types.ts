@@ -198,10 +198,6 @@ export interface Approval {
   status: ApprovalStatus;
   kind: string;
   plan: ApprovalPlanStep[];
-  /** Stack the agent proposed for this run; the reviewer approves it or picks another. */
-  proposedStack: string | null;
-  /** One-line rationale for the proposed stack. */
-  stackRationale: string | null;
   requirement: string;
   reason: string | null;
   decidedById: string | null;

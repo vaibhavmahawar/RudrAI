@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { useApprovals, useDecideApproval } from "../../api/approvals.js";
-import { useStacks } from "../../api/stacks.js";
 import type { Approval, ApprovalStatus } from "../../api/types.js";
 import type { ProjectContext } from "./ProjectLayout.js";
 
@@ -13,16 +12,9 @@ function statusBadge(status: ApprovalStatus): string {
 
 function ApprovalCard({ approval, projectId }: { approval: Approval; projectId: string }): JSX.Element {
   const decide = useDecideApproval(projectId);
-  const stacks = useStacks();
   const [reason, setReason] = useState("");
-  // Empty = accept the agent's proposed stack; otherwise the reviewer's override.
-  const [stackOverride, setStackOverride] = useState("");
   const pending = approval.status === "PENDING";
   const busy = decide.isPending;
-  const hasStack = approval.proposedStack !== null;
-
-  const stackLabel = (id: string): string =>
-    stacks.data?.find((s) => s.id === id)?.label ?? id;
 
   return (
     <div className="approval-card">
@@ -33,41 +25,7 @@ function ApprovalCard({ approval, projectId }: { approval: Approval; projectId: 
         <span className={statusBadge(approval.status)}>{approval.status}</span>
       </div>
 
-      <p className="approval-kind">
-        Gate: {approval.kind} · {hasStack ? "proposed stack + plan" : "proposed plan"}
-      </p>
-
-      {hasStack && (
-        <div className="approval-stack">
-          <p className="approval-stack-head">
-            <span className="role-badge">Stack</span>
-            <span>{stackLabel(approval.proposedStack!)}</span>
-          </p>
-          {approval.stackRationale && (
-            <p className="approval-stack-why">{approval.stackRationale}</p>
-          )}
-          {pending && (
-            <label className="approval-stack-pick">
-              Use a different stack:
-              <select
-                className="input"
-                value={stackOverride}
-                onChange={(e) => setStackOverride(e.target.value)}
-                disabled={busy || stacks.isPending}
-              >
-                <option value="">Keep proposed ({stackLabel(approval.proposedStack!)})</option>
-                {stacks.data
-                  ?.filter((s) => s.id !== approval.proposedStack)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-        </div>
-      )}
+      <p className="approval-kind">Gate: {approval.kind} · proposed plan</p>
 
       <ol className="approval-plan">
         {approval.plan.map((step, i) => (
@@ -97,11 +55,10 @@ function ApprovalCard({ approval, projectId }: { approval: Approval; projectId: 
                 approvalId: approval.id,
                 decision: "APPROVED",
                 reason: reason.trim() || undefined,
-                stack: stackOverride || undefined,
               })
             }
           >
-            {stackOverride ? `Approve with ${stackLabel(stackOverride)}` : "Approve"}
+            Approve
           </button>
           <button
             className="btn-ghost"

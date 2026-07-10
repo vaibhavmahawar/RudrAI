@@ -43,9 +43,6 @@ export function ProjectsListPage(): JSX.Element {
           <p className="page-sub">Every AI feature hangs off a project.</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <Link className="btn-ghost" to="/dashboard">
-            Dashboard
-          </Link>
           <button className="btn-inline" onClick={() => setShowForm((v) => !v)}>
             {showForm ? "Cancel" : "New project"}
           </button>

@@ -3,8 +3,6 @@ import { useNavigate, useOutletContext } from "react-router-dom";
 import { useDeleteProject, useUpdateProject } from "../../api/projects.js";
 import { useAuthStore } from "../../stores/authStore.js";
 import { ApiError } from "../../api/client.js";
-import { RepositoriesSection } from "../../features/repositories/RepositoriesSection.js";
-import { IntegrationsSection } from "../../features/integrations/IntegrationsSection.js";
 import type { ProjectContext } from "./ProjectLayout.js";
 
 export function ProjectSettingsPage(): JSX.Element {
@@ -58,9 +56,6 @@ export function ProjectSettingsPage(): JSX.Element {
           {update.isSuccess && <span className="saved-hint">Saved</span>}
         </form>
       </div>
-
-      <RepositoriesSection projectId={project.id} canManage={canDelete} />
-      <IntegrationsSection projectId={project.id} canManage={canDelete} />
 
       {canDelete && (
         <div className="card danger-zone">

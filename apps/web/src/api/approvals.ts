@@ -20,18 +20,16 @@ export function useApprovals(projectId: string, status: ApprovalStatus = "PENDIN
 export interface DecideInput {
   decision: "APPROVED" | "REJECTED";
   reason?: string;
-  /** Optional stack override chosen at the stack gate; omit to accept the proposed stack. */
-  stack?: string;
 }
 
 /** Approve/reject a gate; on success refresh the project's approvals + runs. */
 export function useDecideApproval(projectId: string) {
   const qc = useQueryClient();
   return useMutation<Approval, ApiError, { approvalId: string } & DecideInput>({
-    mutationFn: ({ approvalId, decision, reason, stack }) =>
+    mutationFn: ({ approvalId, decision, reason }) =>
       apiFetch<Approval>(`/approvals/${approvalId}/decision`, {
         method: "POST",
-        body: { decision, reason, stack },
+        body: { decision, reason },
         csrf: true,
       }),
     onSuccess: () => {

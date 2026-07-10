@@ -74,7 +74,7 @@ export function LandingPage(): JSX.Element {
                 <span className="landing-user-dot" />
                 {displayName}
               </span>
-              <Link className="btn landing-cta-sm" to="/dashboard">
+              <Link className="btn landing-cta-sm" to="/projects">
                 Open app →
               </Link>
             </>
@@ -102,8 +102,8 @@ export function LandingPage(): JSX.Element {
         <div className="landing-cta">
           {authed ? (
             <>
-              <Link className="btn landing-cta-lg" to="/dashboard">
-                Open dashboard →
+              <Link className="btn landing-cta-lg" to="/projects">
+                Open app →
               </Link>
               <Link className="btn-ghost landing-cta-lg" to="/projects">
                 Your projects
@@ -211,7 +211,7 @@ export function LandingPage(): JSX.Element {
       <section className="landing-final" data-reveal>
         <h2 className="landing-final-h">Ship like a full team.</h2>
         <p className="landing-lead">Spin up Rudra and put your engineering roles to work.</p>
-        <Link className="btn landing-cta-lg" to={authed ? "/dashboard" : "/register"}>
+        <Link className="btn landing-cta-lg" to={authed ? "/projects" : "/register"}>
           {authed ? "Open dashboard →" : "Create your account →"}
         </Link>
       </section>

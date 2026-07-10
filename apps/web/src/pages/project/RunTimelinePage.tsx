@@ -392,7 +392,7 @@ export function RunTimelinePage(): JSX.Element {
         {stream.lastError && <p className="form-error">{stream.lastError}</p>}
         {r.status === "AWAITING_APPROVAL" && (
           <p className="approval-banner">
-            This run is paused for stack &amp; plan approval.{" "}
+            This run is paused for plan approval.{" "}
             <Link to="../../approvals">Review in Approvals →</Link>
           </p>
         )}

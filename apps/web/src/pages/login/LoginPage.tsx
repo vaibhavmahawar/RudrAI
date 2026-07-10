@@ -19,7 +19,7 @@ export function LoginPage(): JSX.Element {
     e.preventDefault();
     login.mutate(
       { email, password },
-      { onSuccess: () => navigate("/dashboard", { replace: true }) },
+      { onSuccess: () => navigate("/projects", { replace: true }) },
     );
   }
 

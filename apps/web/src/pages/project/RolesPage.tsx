@@ -1,21 +1,5 @@
-import { useOutletContext } from "react-router-dom";
-import { useDashboard } from "../../api/dashboard.js";
 import { useReveal } from "../../lib/useReveal.js";
-import type { RoleType } from "../../api/types.js";
 import { ROLE_CATALOG, ROLE_ORDER, type RoleMeta } from "../../lib/roles-catalog.js";
-import type { ProjectContext } from "./ProjectLayout.js";
-
-interface RoleStat {
-  steps: number;
-  succeeded: number;
-  failed: number;
-  cost: number;
-  avgLatencyMs: number | null;
-}
-
-function cost(v: number): string {
-  return v === 0 ? "$0" : `$${v.toFixed(v < 1 ? 4 : 2)}`;
-}
 
 function RoleTile({ meta, size = 40 }: { meta: RoleMeta; size?: number }): JSX.Element {
   return (
@@ -55,8 +39,7 @@ function Pipeline(): JSX.Element {
   );
 }
 
-function RoleCard({ meta, stat, index }: { meta: RoleMeta; stat?: RoleStat; index: number }): JSX.Element {
-  const active = stat && stat.steps > 0;
+function RoleCard({ meta, index }: { meta: RoleMeta; index: number }): JSX.Element {
   return (
     <div
       className="role-card"
@@ -105,63 +88,20 @@ function RoleCard({ meta, stat, index }: { meta: RoleMeta; stat?: RoleStat; inde
         )}
       </div>
 
-      <div className="role-stats">
-        {active ? (
-          <>
-            <div className="role-stat">
-              <span className="role-stat-v">{stat!.steps}</span>
-              <span className="role-stat-l">steps</span>
-            </div>
-            <div className="role-stat">
-              <span className="role-stat-v" style={{ color: "var(--ok)" }}>
-                {stat!.succeeded}
-              </span>
-              <span className="role-stat-l">ok</span>
-            </div>
-            <div className="role-stat">
-              <span className="role-stat-v" style={{ color: stat!.failed ? "var(--danger)" : undefined }}>
-                {stat!.failed}
-              </span>
-              <span className="role-stat-l">failed</span>
-            </div>
-            <div className="role-stat">
-              <span className="role-stat-v">{cost(stat!.cost)}</span>
-              <span className="role-stat-l">cost</span>
-            </div>
-          </>
-        ) : (
-          <span className="role-stat-idle">No activity yet</span>
-        )}
-      </div>
     </div>
   );
 }
 
 export function RolesPage(): JSX.Element {
-  const { project } = useOutletContext<ProjectContext>();
-  const dashboard = useDashboard(project.id);
-
-  const stats = new Map<RoleType, RoleStat>();
-  for (const r of dashboard.data?.roles ?? []) {
-    stats.set(r.roleType, {
-      steps: r.steps,
-      succeeded: r.succeeded,
-      failed: r.failed,
-      cost: r.cost,
-      avgLatencyMs: r.avgLatencyMs,
-    });
-  }
-
-  useReveal([dashboard.data]);
+  useReveal([]);
 
   return (
     <div>
       <div className="card role-intro" data-reveal>
         <h1 style={{ margin: 0 }}>Engineering Roles</h1>
         <p style={{ color: "var(--muted)", margin: "8px 0 0" }}>
-          Rudra coordinates eight specialized AI roles like a real engineering team. Each has a
-          focused job, a scoped tool allowlist, and least-privilege permissions. Live activity for
-          this project is shown per role.
+          Rudra coordinates specialized AI roles like a real engineering team. Each has a focused
+          job, a scoped tool allowlist, and least-privilege permissions.
         </p>
       </div>
 
@@ -169,7 +109,7 @@ export function RolesPage(): JSX.Element {
 
       <div className="role-grid">
         {ROLE_ORDER.map((id, i) => (
-          <RoleCard key={id} meta={ROLE_CATALOG[id]} stat={stats.get(id)} index={i} />
+          <RoleCard key={id} meta={ROLE_CATALOG[id]} index={i} />
         ))}
       </div>
     </div>
