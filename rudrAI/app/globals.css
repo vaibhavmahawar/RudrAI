@@ -1,0 +1,286 @@
+@import "tailwindcss";
+
+/*
+ * RudrAI design system.
+ * Dark palette  = "Rudra Technical Interface"
+ * Light palette = "Luminous Precision"
+ * Theme switches by toggling the `dark` class on <html>.
+ */
+
+/* Light theme (default :root) — Luminous Precision */
+:root {
+  --background: #f9f9ff;
+  --surface: #f9f9ff;
+  --surface-dim: #d3daef;
+  --surface-bright: #f9f9ff;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #f1f3ff;
+  --surface-container: #e9edff;
+  --surface-container-high: #e1e8fd;
+  --surface-container-highest: #dce2f7;
+  --on-surface: #141b2b;
+  --on-surface-variant: #424754;
+  --on-background: #141b2b;
+  --outline: #727785;
+  --outline-variant: #c2c6d6;
+  --primary: #0058be;
+  --on-primary: #ffffff;
+  --primary-container: #2170e4;
+  --on-primary-container: #fefcff;
+  --secondary: #4648d4;
+  --on-secondary: #ffffff;
+  --secondary-container: #6063ee;
+  --on-secondary-container: #fffbff;
+  --tertiary: #924700;
+  --error: #ba1a1a;
+  --on-error: #ffffff;
+  --error-container: #ffdad6;
+  --on-error-container: #93000a;
+  --inverse-surface: #293040;
+  --inverse-on-surface: #edf0ff;
+  --surface-variant: #dce2f7;
+  --editor-bg: #ffffff;
+  --syntax-comment: #6b7280;
+  --syntax-punct: #727785;
+}
+
+/* Dark theme — Rudra Technical Interface */
+.dark {
+  --background: #131313;
+  --surface: #131313;
+  --surface-dim: #131313;
+  --surface-bright: #393939;
+  --surface-container-lowest: #0e0e0e;
+  --surface-container-low: #1b1c1c;
+  --surface-container: #1f2020;
+  --surface-container-high: #2a2a2a;
+  --surface-container-highest: #353535;
+  --on-surface: #e4e2e1;
+  --on-surface-variant: #c2c6d6;
+  --on-background: #e4e2e1;
+  --outline: #8c909f;
+  --outline-variant: #424754;
+  --primary: #adc6ff;
+  --on-primary: #002e6a;
+  --primary-container: #4d8eff;
+  --on-primary-container: #00285d;
+  --secondary: #d0bcff;
+  --on-secondary: #3c0091;
+  --secondary-container: #571bc1;
+  --on-secondary-container: #c4abff;
+  --tertiary: #c9c6c5;
+  --error: #ffb4ab;
+  --on-error: #690005;
+  --error-container: #93000a;
+  --on-error-container: #ffdad6;
+  --inverse-surface: #e4e2e1;
+  --inverse-on-surface: #303030;
+  --surface-variant: #353535;
+  --editor-bg: #0a0a0a;
+  --syntax-comment: #474646;
+  --syntax-punct: #8c909f;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-dim: var(--surface-dim);
+  --color-surface-bright: var(--surface-bright);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-on-background: var(--on-background);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+  --color-tertiary: var(--tertiary);
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-on-surface: var(--inverse-on-surface);
+  --color-surface-variant: var(--surface-variant);
+  --color-editor-bg: var(--editor-bg);
+
+  --spacing-gutter: 16px;
+
+  --font-body-base: var(--font-geist-sans);
+  --font-label-sm: var(--font-geist-sans);
+  --font-headline-md: var(--font-geist-sans);
+  --font-headline-md-mobile: var(--font-geist-sans);
+  --font-display-lg: var(--font-geist-sans);
+  --font-code-base: var(--font-jetbrains-mono);
+
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--letter-spacing: 0.02em;
+  --text-label-sm--font-weight: 500;
+  --text-body-base: 14px;
+  --text-body-base--line-height: 24px;
+  --text-code-base: 13px;
+  --text-code-base--line-height: 20px;
+  --text-headline-md-mobile: 20px;
+  --text-headline-md-mobile--line-height: 28px;
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 32px;
+  --text-headline-md--letter-spacing: -0.01em;
+  --text-display-lg: 48px;
+  --text-display-lg--line-height: 56px;
+  --text-display-lg--letter-spacing: -0.02em;
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--background);
+  color: var(--on-background);
+  font-family: var(--font-geist-sans), Inter, system-ui, sans-serif;
+}
+
+/* Material Symbols base (the CDN stylesheet supplies the font-face) */
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+/* Frosted-glass panel used for sticky chat header / input areas */
+.glass-panel {
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Subtle shimmer for active AI/generation states */
+@keyframes ai-shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+.ai-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--secondary) 12%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 400px 100%;
+  animation: ai-shimmer 2s linear infinite;
+}
+
+/* Minimal, theme-aware scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--outline-variant) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--outline-variant);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/*
+ * Brand artwork backdrops. The images are dark-toned, so each surface gets a
+ * slightly different opacity/blend per theme: richer on dark, subtler on light.
+ */
+.bd-landing {
+  opacity: 0.88;
+}
+.dark .bd-landing {
+  opacity: 1;
+}
+
+/*
+ * Frosted-glass surface: translucent so the backdrop shines through (blends),
+ * blurred + bordered so content stays crisp and clearly visible. Tuned per
+ * theme.
+ */
+.glass {
+  background: color-mix(in srgb, var(--surface-container-low) 58%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
+  box-shadow:
+    0 16px 40px -16px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent);
+}
+.dark .glass {
+  background: color-mix(in srgb, var(--surface-container) 40%, transparent);
+  border-color: color-mix(in srgb, #ffffff 14%, transparent);
+}
+
+.bd-login {
+  opacity: 0.8;
+}
+.dark .bd-login {
+  opacity: 0.95;
+}
+
+/* Animated "agent working" emblem (public/brand/agent.jpg) */
+@keyframes agent-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: brightness(0.95)
+      drop-shadow(0 0 5px color-mix(in srgb, var(--primary) 55%, transparent));
+  }
+  50% {
+    transform: scale(1.07);
+    filter: brightness(1.2)
+      drop-shadow(0 0 16px color-mix(in srgb, var(--secondary) 80%, transparent));
+  }
+}
+@keyframes agent-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.agent-emblem {
+  animation: agent-pulse 1.6s ease-in-out infinite;
+}
+.agent-ring {
+  animation: agent-spin 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-emblem,
+  .agent-ring {
+    animation: none;
+  }
+}
