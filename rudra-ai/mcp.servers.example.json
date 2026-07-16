@@ -1,0 +1,99 @@
+[
+  {
+    "name": "prisma",
+    "disabled": true,
+    "type": "stdio",
+    "command": "npx",
+    "args": ["-y", "prisma", "mcp"]
+  },
+  {
+    "name": "supabase",
+    "disabled": true,
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@supabase/mcp-server-supabase@latest",
+      "--read-only",
+      "--project-ref=${SUPABASE_PROJECT_REF}"
+    ],
+    "env": {
+      "SUPABASE_ACCESS_TOKEN": "${SUPABASE_ACCESS_TOKEN}"
+    }
+  },
+  {
+    "name": "neon",
+    "disabled": true,
+    "type": "http",
+    "url": "https://mcp.neon.tech/mcp",
+    "oauth": true
+  },
+  {
+    "name": "context7",
+    "disabled": true,
+    "type": "stdio",
+    "command": "npx",
+    "args": ["-y", "@upstash/context7-mcp"],
+    "env": {
+      "CONTEXT7_API_KEY": "${CONTEXT7_API_KEY}"
+    }
+  },
+  {
+    "name": "github",
+    "disabled": true,
+    "type": "http",
+    "url": "https://api.githubcopilot.com/mcp/",
+    "headers": {
+      "Authorization": "Bearer ${GITHUB_TOKEN}"
+    }
+  },
+  {
+    "name": "vercel",
+    "disabled": true,
+    "type": "http",
+    "url": "https://mcp.vercel.com",
+    "oauth": true
+  },
+  {
+    "name": "stripe",
+    "disabled": true,
+    "type": "http",
+    "url": "https://mcp.stripe.com",
+    "headers": {
+      "Authorization": "Bearer ${STRIPE_SECRET_KEY}"
+    }
+  },
+  {
+    "name": "playwright",
+    "disabled": true,
+    "type": "stdio",
+    "command": "npx",
+    "args": ["-y", "@playwright/mcp@latest"]
+  },
+  {
+    "name": "penpot",
+    "disabled": true,
+    "type": "stdio",
+    "command": "uvx",
+    "args": ["penpot-mcp"],
+    "env": {
+      "PENPOT_API_URL": "https://design.penpot.app/api",
+      "PENPOT_USERNAME": "${PENPOT_USERNAME}",
+      "PENPOT_PASSWORD": "${PENPOT_PASSWORD}"
+    }
+  },
+  {
+    "name": "figma",
+    "disabled": true,
+    "type": "http",
+    "url": "https://mcp.figma.com/mcp",
+    "oauth": true
+  },
+  {
+    "name": "stitch",
+    "disabled": true,
+    "type": "http",
+    "url": "https://stitch.googleapis.com/mcp",
+    "oauth": true
+  }
+]

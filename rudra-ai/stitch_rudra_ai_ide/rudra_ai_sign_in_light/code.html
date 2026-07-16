@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Rudra AI | Authentication</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<style>
+        :root {
+            --font-geist: 'Plus Jakarta Sans', sans-serif;
+        }
+        body {
+            font-family: var(--font-geist);
+            background-color: #f9f9ff;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid #e1e8fd;
+        }
+        .input-focus-ring:focus {
+            outline: none;
+            border-color: #0058be;
+            box-shadow: 0 0 0 1px #0058be;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-background": "#141b2b",
+                        "surface-container": "#e9edff",
+                        "on-tertiary": "#ffffff",
+                        "on-error": "#ffffff",
+                        "on-secondary": "#ffffff",
+                        "surface-container-high": "#e1e8fd",
+                        "outline": "#727785",
+                        "primary": "#0058be",
+                        "surface-bright": "#f9f9ff",
+                        "error-container": "#ffdad6",
+                        "on-secondary-fixed": "#07006c",
+                        "surface-container-highest": "#dce2f7",
+                        "on-primary": "#ffffff",
+                        "outline-variant": "#c2c6d6",
+                        "secondary-container": "#6063ee",
+                        "primary-fixed": "#d8e2ff",
+                        "surface": "#f9f9ff",
+                        "on-secondary-container": "#fffbff",
+                        "on-primary-fixed-variant": "#004395",
+                        "inverse-on-surface": "#edf0ff",
+                        "on-surface": "#141b2b",
+                        "tertiary-fixed": "#ffdcc6",
+                        "on-secondary-fixed-variant": "#2f2ebe",
+                        "tertiary-container": "#b75b00",
+                        "on-primary-container": "#fefcff",
+                        "surface-tint": "#005ac2",
+                        "tertiary": "#924700",
+                        "tertiary-fixed-dim": "#ffb786",
+                        "inverse-surface": "#293040",
+                        "secondary-fixed": "#e1e0ff",
+                        "on-surface-variant": "#424754",
+                        "on-tertiary-fixed": "#311400",
+                        "on-error-container": "#93000a",
+                        "secondary": "#4648d4",
+                        "surface-dim": "#d3daef",
+                        "on-tertiary-container": "#fffbff",
+                        "secondary-fixed-dim": "#c0c1ff",
+                        "on-tertiary-fixed-variant": "#723600",
+                        "on-primary-fixed": "#001a42",
+                        "background": "#f9f9ff",
+                        "surface-container-low": "#f1f3ff",
+                        "surface-container-lowest": "#ffffff",
+                        "surface-variant": "#dce2f7",
+                        "primary-fixed-dim": "#adc6ff",
+                        "error": "#ba1a1a",
+                        "inverse-primary": "#adc6ff",
+                        "primary-container": "#2170e4"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "gutter": "16px",
+                        "container-max": "1440px",
+                        "unit": "4px",
+                        "margin-mobile": "16px",
+                        "margin-desktop": "32px"
+                    },
+                    "fontFamily": {
+                        "label-sm": ["Plus Jakarta Sans"],
+                        "display-lg": ["Plus Jakarta Sans"],
+                        "body-base": ["Plus Jakarta Sans"],
+                        "headline-md-mobile": ["Plus Jakarta Sans"],
+                        "headline-md": ["Plus Jakarta Sans"],
+                        "code-base": ["JetBrains Mono"]
+                    },
+                    "fontSize": {
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+                        "body-base": ["14px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "headline-md-mobile": ["20px", {"lineHeight": "28px", "fontWeight": "500"}],
+                        "headline-md": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "500"}],
+                        "code-base": ["13px", {"lineHeight": "20px", "fontWeight": "400"}]
+                    }
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-background text-on-surface antialiased overflow-hidden">
+<!-- Auth Container -->
+<main class="flex min-h-screen w-full">
+<!-- Left: Abstract Brand Section -->
+<section class="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-surface-container-low">
+<!-- Background Image Placeholder (DATA:IMAGE:IMAGE_1) -->
+<div class="absolute inset-0 z-0 scale-105 opacity-30 mix-blend-multiply">
+<div class="w-full h-full bg-cover bg-center" data-alt="A high-tech abstract developer artwork showcasing intricate node-based neural networks and flowing data streams in deep charcoal and electric blue. The aesthetic is clean and futuristic, with subtle geometric overlays and glowing connections that represent AI-augmented engineering. The composition is balanced and professional, embodying the essence of high-performance software development in a dark-mode environment." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuA6tYKMvgvLHD89rHWcFXZb9nZsE2ZbyS-HFBUUtLHZcUe3zuQSBhXmQA4of4It39UFRD7YJucDy9vko0ex4BkdZeBBWcCmrTypUZAiF908qYOqofsg3xso8Bs97TOT9rmybsPRcxFI2ghS0JC5ZckGiTa8I7Y5YbGByhY1mKX-ivbeJfH1DNG1i3MOONGtC7Oju_Quss2kUGcw5HcazdDD2FBz5cFw5SfaheNHKStkr_qpR_DgE2bO3Xo8uKEVa5ospQj5MWqfshM')"></div>
+</div>
+<!-- Branding Overlay -->
+<div class="relative z-10 p-16 flex flex-col justify-between w-full">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
+<span class="material-symbols-outlined text-on-primary text-2xl">terminal</span>
+</div>
+<span class="font-headline-md text-headline-md text-primary tracking-tighter">Rudra AI</span>
+</div>
+<div class="max-w-md">
+<h1 class="font-display-lg text-display-lg text-on-surface mb-6">Built for the future of engineering.</h1>
+<p class="font-body-base text-body-base text-on-surface-variant leading-relaxed">
+                        Experience the first AI-native development environment designed to accelerate your flow state and eliminate technical debt.
+                    </p>
+</div>
+<div class="flex items-center gap-6">
+<div class="flex -space-x-3">
+<div class="w-10 h-10 rounded-full border-2 border-surface-container-low bg-surface-container-high flex items-center justify-center text-[10px] font-bold text-on-surface">JD</div>
+<div class="w-10 h-10 rounded-full border-2 border-surface-container-low bg-surface-container-high flex items-center justify-center text-[10px] font-bold text-on-surface">AL</div>
+<div class="w-10 h-10 rounded-full border-2 border-surface-container-low bg-surface-container-high flex items-center justify-center text-[10px] font-bold text-on-surface">MK</div>
+</div>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Trusted by 50,000+ engineers worldwide</p>
+</div>
+</div>
+</section>
+<!-- Right: Sign In Form Section -->
+<section class="w-full lg:w-1/2 flex items-center justify-center p-gutter bg-surface-container-lowest relative">
+<!-- Mobile Header Only -->
+<div class="absolute top-8 left-8 lg:hidden flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-2xl">terminal</span>
+<span class="font-headline-md text-headline-md text-primary tracking-tighter">Rudra AI</span>
+</div>
+<div class="w-full max-w-[420px] space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+<header class="text-center lg:text-left">
+<h2 class="font-headline-md text-headline-md text-on-surface mb-2">Welcome back</h2>
+<p class="font-body-base text-body-base text-on-surface-variant">Sign in to your Rudra AI account to continue.</p>
+</header>
+<!-- Social Login Cluster -->
+<div class="grid grid-cols-2 gap-4">
+<button class="flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant hover:bg-surface-container-low transition-all active:scale-[0.98]">
+<svg class="w-5 h-5 text-on-surface" viewbox="0 0 24 24">
+<path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="currentColor"></path>
+<path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="currentColor"></path>
+<path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="currentColor"></path>
+<path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 12-4.53z" fill="currentColor"></path>
+</svg>
+<span class="font-label-sm text-label-sm text-on-surface">Google</span>
+</button>
+<button class="flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant hover:bg-surface-container-low transition-all active:scale-[0.98]">
+<svg class="w-5 h-5 text-on-surface" viewbox="0 0 24 24">
+<path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" fill="currentColor"></path>
+</svg>
+<span class="font-label-sm text-label-sm text-on-surface">GitHub</span>
+</button>
+</div>
+<div class="relative flex items-center py-2">
+<div class="flex-grow border-t border-outline-variant"></div>
+<span class="flex-shrink mx-4 font-label-sm text-label-sm text-outline">OR</span>
+<div class="flex-grow border-t border-outline-variant"></div>
+</div>
+<!-- Credentials Form -->
+<form class="space-y-5" onsubmit="event.preventDefault()">
+<div class="space-y-2">
+<label class="block font-label-sm text-label-sm text-on-surface-variant" for="email">Email</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-lg">mail</span>
+<input class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg py-3 pl-10 pr-4 text-on-surface font-body-base text-body-base input-focus-ring transition-all placeholder:text-outline/50" id="email" placeholder="dev@rudra.ai" type="email"/>
+</div>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between items-center">
+<label class="block font-label-sm text-label-sm text-on-surface-variant" for="password">Password</label>
+<a class="font-label-sm text-label-sm text-primary hover:text-primary-container transition-colors" href="#">Forgot password?</a>
+</div>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-lg">lock</span>
+<input class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg py-3 pl-10 pr-10 text-on-surface font-body-base text-body-base input-focus-ring transition-all placeholder:text-outline/50" id="password" placeholder="••••••••" type="password"/>
+<button class="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-lg">visibility</span>
+</button>
+</div>
+</div>
+<button class="w-full bg-primary text-on-primary font-label-sm text-label-sm py-4 rounded-lg font-bold hover:bg-primary-container transition-all active:scale-[0.99] shadow-lg shadow-primary/10" type="submit">
+                        Sign In
+                    </button>
+</form>
+<footer class="text-center pt-4">
+<p class="font-body-base text-body-base text-on-surface-variant">
+                        Don't have an account? 
+                        <a class="text-primary font-medium hover:underline underline-offset-4" href="#">Create account</a>
+</p>
+</footer>
+</div>
+<!-- Bottom Legal for Mobile/Form -->
+<div class="absolute bottom-8 text-center w-full px-gutter">
+<p class="font-label-sm text-label-sm text-outline/60">
+                    By continuing, you agree to our <a class="underline" href="#">Terms</a> and <a class="underline" href="#">Privacy Policy</a>.
+                </p>
+</div>
+</section>
+</main>
+<script>
+        // Simple micro-interaction for input fields
+        document.querySelectorAll('input').forEach(input => {
+            input.addEventListener('focus', () => {
+                input.parentElement.querySelector('.material-symbols-outlined').style.color = '#0058be';
+            });
+            input.addEventListener('blur', () => {
+                input.parentElement.querySelector('.material-symbols-outlined').style.color = '#727785';
+            });
+        });
+
+        // Toggle visibility icon
+        const visibilityBtn = document.querySelector('button .material-symbols-outlined');
+        let isVisible = false;
+        if(visibilityBtn) {
+            visibilityBtn.parentElement.addEventListener('click', () => {
+                isVisible = !isVisible;
+                const input = document.getElementById('password');
+                input.type = isVisible ? 'text' : 'password';
+                visibilityBtn.textContent = isVisible ? 'visibility_off' : 'visibility';
+            });
+        }
+    </script>
+</body></html>

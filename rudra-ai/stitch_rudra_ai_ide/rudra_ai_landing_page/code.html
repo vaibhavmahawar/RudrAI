@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Rudra AI | Build software by talking to AI</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        @font-face {
+            font-family: 'Geist';
+            src: url('https://cdn.jsdelivr.net/gh/vercel/geist-font@main/fonts/geist-sans/Geist-Regular.woff2') format('woff2');
+            font-weight: 400;
+        }
+        @font-face {
+            font-family: 'Geist';
+            src: url('https://cdn.jsdelivr.net/gh/vercel/geist-font@main/fonts/geist-sans/Geist-Medium.woff2') format('woff2');
+            font-weight: 500;
+        }
+        @font-face {
+            font-family: 'Geist';
+            src: url('https://cdn.jsdelivr.net/gh/vercel/geist-font@main/fonts/geist-sans/Geist-SemiBold.woff2') format('woff2');
+            font-weight: 600;
+        }
+
+        body {
+            font-family: 'Geist', sans-serif;
+            background-color: #0A0A0A;
+            color: #e4e2e1;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .glass-card {
+            background: rgba(22, 22, 22, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid #262626;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-card:hover {
+            border-color: #3B82F6;
+            background: rgba(31, 31, 31, 0.8);
+            transform: translateY(-2px);
+        }
+
+        .ai-glow {
+            box-shadow: 0 0 20px rgba(87, 27, 193, 0.15);
+        }
+
+        .shimmer {
+            background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.05) 50%, rgba(255,255,255,0) 100%);
+            background-size: 200% 100%;
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        .hero-gradient {
+            background: radial-gradient(circle at 50% 50%, rgba(173, 198, 255, 0.08) 0%, rgba(10, 10, 10, 0) 70%);
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-secondary-fixed": "#23005c",
+                        "secondary-container": "#571bc1",
+                        "tertiary-fixed": "#e5e2e1",
+                        "primary-fixed-dim": "#adc6ff",
+                        "surface-container-highest": "#353535",
+                        "on-secondary": "#3c0091",
+                        "tertiary-fixed-dim": "#c9c6c5",
+                        "on-secondary-container": "#c4abff",
+                        "background": "#0A0A0A",
+                        "on-primary": "#002e6a",
+                        "error": "#ffb4ab",
+                        "inverse-surface": "#e4e2e1",
+                        "on-surface-variant": "#c2c6d6",
+                        "tertiary-container": "#929090",
+                        "on-tertiary-container": "#2a2a29",
+                        "surface-container": "#1f2020",
+                        "secondary": "#d0bcff",
+                        "on-tertiary-fixed": "#1c1b1b",
+                        "surface-container-low": "#1b1c1c",
+                        "on-background": "#e4e2e1",
+                        "surface-container-lowest": "#0e0e0e",
+                        "on-error": "#690005",
+                        "inverse-on-surface": "#303030",
+                        "primary-container": "#4d8eff",
+                        "on-tertiary-fixed-variant": "#474646",
+                        "surface-dim": "#131313",
+                        "surface": "#131313",
+                        "error-container": "#93000a",
+                        "secondary-fixed": "#e9ddff",
+                        "outline": "#8c909f",
+                        "primary": "#adc6ff",
+                        "on-primary-fixed": "#001a42",
+                        "surface-variant": "#353535",
+                        "on-error-container": "#ffdad6",
+                        "outline-variant": "#424754",
+                        "tertiary": "#c9c6c5",
+                        "on-primary-container": "#00285d",
+                        "surface-container-high": "#2a2a2a",
+                        "on-surface": "#e4e2e1",
+                        "secondary-fixed-dim": "#d0bcff",
+                        "surface-bright": "#393939",
+                        "on-primary-fixed-variant": "#004395",
+                        "inverse-primary": "#005ac2",
+                        "on-tertiary": "#313030",
+                        "on-secondary-fixed-variant": "#5516be",
+                        "primary-fixed": "#d8e2ff",
+                        "surface-tint": "#adc6ff"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "gutter": "16px",
+                        "container-max": "1440px",
+                        "unit": "4px",
+                        "margin-mobile": "16px",
+                        "margin-desktop": "24px"
+                    },
+                    "fontFamily": {
+                        "label-sm": ["Geist"],
+                        "display-lg": ["Geist"],
+                        "body-base": ["Geist"],
+                        "headline-md-mobile": ["Geist"],
+                        "headline-md": ["Geist"],
+                        "code-base": ["JetBrains Mono"]
+                    },
+                    "fontSize": {
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+                        "body-base": ["14px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "headline-md-mobile": ["20px", {"lineHeight": "28px", "fontWeight": "500"}],
+                        "headline-md": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "500"}],
+                        "code-base": ["13px", {"lineHeight": "20px", "fontWeight": "400"}]
+                    }
+                },
+            },
+        }
+    </script>
+</head>
+<body class="selection:bg-primary/30">
+<!-- TopNavBar -->
+<nav class="flex justify-between items-center w-full px-margin-desktop h-16 sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-outline-variant">
+<div class="flex items-center gap-8">
+<span class="text-headline-md font-headline-md text-primary tracking-tighter cursor-pointer">Rudra AI</span>
+<div class="hidden md:flex items-center gap-6">
+<a class="text-on-surface-variant font-medium hover:text-on-surface transition-colors duration-200 font-body-base text-body-base" href="#">Features</a>
+<a class="text-on-surface-variant font-medium hover:text-on-surface transition-colors duration-200 font-body-base text-body-base" href="#">Docs</a>
+<a class="text-on-surface-variant font-medium hover:text-on-surface transition-colors duration-200 font-body-base text-body-base" href="#">GitHub</a>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="text-on-surface-variant font-medium hover:text-on-surface transition-colors duration-200 font-body-base text-body-base px-4 py-2">Login</button>
+<button class="bg-primary text-on-primary font-bold px-5 py-2 rounded-lg hover:opacity-90 active:scale-95 transition-all font-body-base text-body-base">Get Started</button>
+</div>
+</nav>
+<main class="relative min-h-screen">
+<!-- Ambient Shader Background -->
+<div class="absolute inset-0 -z-10 pointer-events-none overflow-hidden">
+
+<div class="absolute inset-0 hero-gradient"></div>
+</div>
+<!-- Hero Section -->
+<section class="container mx-auto px-6 pt-32 pb-24 text-center">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-container/10 border border-secondary-container/20 text-secondary mb-8">
+<span class="material-symbols-outlined text-[16px]">auto_awesome</span>
+<span class="font-label-sm text-label-sm">v2.0 is now live</span>
+</div>
+<h1 class="font-display-lg text-[56px] md:text-[84px] leading-tight mb-6 tracking-tight max-w-4xl mx-auto">
+                Build software by <span class="text-primary">talking to AI.</span>
+</h1>
+<p class="font-body-base text-lg md:text-xl text-on-surface-variant max-w-2xl mx-auto mb-12">
+                Describe your idea. Rudra plans, writes and runs your application in a high-performance cloud environment.
+            </p>
+<div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+<button class="w-full sm:w-auto bg-primary text-on-primary font-bold px-8 py-4 rounded-lg text-lg hover:opacity-90 active:scale-95 transition-all flex items-center justify-center gap-2">
+                    Get Started <span class="material-symbols-outlined">arrow_forward</span>
+</button>
+<button class="w-full sm:w-auto glass-card px-8 py-4 rounded-lg text-lg font-medium hover:bg-surface-container-high transition-all">
+                    View Demo
+                </button>
+</div>
+</section>
+<!-- Feature Grid (Bento Style) -->
+<section class="container mx-auto px-6 py-24">
+<div class="grid grid-cols-1 md:grid-cols-6 md:grid-rows-2 gap-4 h-full">
+<!-- Large Card 1 -->
+<div class="md:col-span-3 glass-card rounded-xl p-8 flex flex-col justify-between group overflow-hidden relative">
+<div class="shimmer absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100"></div>
+<div>
+<div class="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary mb-6">
+<span class="material-symbols-outlined">desktop_windows</span>
+</div>
+<h3 class="font-headline-md text-headline-md mb-2">Frontend Development</h3>
+<p class="text-on-surface-variant font-body-base">Generate beautiful, responsive React and Vue interfaces from natural language prompts.</p>
+</div>
+<div class="mt-8 pt-8 border-t border-outline-variant/30">
+<img class="w-full h-40 object-cover rounded-lg" data-alt="A clean, minimalist UI dashboard mockup displayed on a sleek dark screen with vibrant coding syntax highlighted in the background. The aesthetic is deep charcoal and electric blue, reflecting a modern engineering environment." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCq9lnTToMOFaw-5skrVQAO7xSwkK72UIpjq6ecoJh_lSXKpJOjsNtmKBR-9aqd4bFfcGbRgbGyiU9D4goQxmP6vXnAUOImS5QrKDZrhQbwYgR2pu0cQKXjZrU6bsitf5lkvJwlsORD-gaAb8c1pr-lmLt3DoRBpX2166F_28LXCS6A94dt62EqA1g1stEJN3C80GLTrqb5R5OZ4cM7TwayXSyuSg8eUL-YFy4v5nr9GT4CMOo0ajwsZ2vLV50PD2t73YDhKL-DXuI"/>
+</div>
+</div>
+<!-- Small Card 1 -->
+<div class="md:col-span-3 glass-card rounded-xl p-8 flex flex-col justify-between group">
+<div>
+<div class="w-10 h-10 rounded-lg bg-secondary-container/10 border border-secondary-container/20 flex items-center justify-center text-secondary mb-6">
+<span class="material-symbols-outlined">storage</span>
+</div>
+<h3 class="font-headline-md text-headline-md mb-2">Backend Development</h3>
+<p class="text-on-surface-variant font-body-base">Scale effortlessly with auto-generated Node.js and Python microservices and managed databases.</p>
+</div>
+<div class="mt-6 flex gap-2">
+<span class="px-2 py-1 rounded bg-surface-container-high font-code-base text-label-sm text-on-surface-variant">PostgreSQL</span>
+<span class="px-2 py-1 rounded bg-surface-container-high font-code-base text-label-sm text-on-surface-variant">Redis</span>
+<span class="px-2 py-1 rounded bg-surface-container-high font-code-base text-label-sm text-on-surface-variant">FastAPI</span>
+</div>
+</div>
+<!-- Square Card -->
+<div class="md:col-span-2 glass-card rounded-xl p-8 group">
+<div class="w-10 h-10 rounded-lg bg-on-tertiary-fixed-variant/10 border border-on-tertiary-fixed-variant/20 flex items-center justify-center text-tertiary mb-6">
+<span class="material-symbols-outlined">layers</span>
+</div>
+<h3 class="font-headline-md text-headline-md mb-2">Full Stack Generation</h3>
+<p class="text-on-surface-variant font-body-base">End-to-end application blueprints from data models to UI.</p>
+</div>
+<!-- Square Card -->
+<div class="md:col-span-2 glass-card rounded-xl p-8 group ai-glow">
+<div class="w-10 h-10 rounded-lg bg-secondary-container/20 border border-secondary-container/30 flex items-center justify-center text-secondary mb-6">
+<span class="material-symbols-outlined">visibility</span>
+</div>
+<h3 class="font-headline-md text-headline-md mb-2">Live Preview</h3>
+<p class="text-on-surface-variant font-body-base">Watch your application come to life in real-time with hot module replacement.</p>
+</div>
+<!-- Square Card -->
+<div class="md:col-span-2 glass-card rounded-xl p-8 group">
+<div class="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary mb-6">
+<span class="material-symbols-outlined">code</span>
+</div>
+<h3 class="font-headline-md text-headline-md mb-2">GitHub Export</h3>
+<p class="text-on-surface-variant font-body-base">Own your code. Sync projects directly to your GitHub repositories.</p>
+</div>
+</div>
+</section>
+<!-- Minimal CTA Section -->
+<section class="container mx-auto px-6 py-24">
+<div class="glass-card rounded-2xl p-12 text-center border-primary/20 bg-primary/5 overflow-hidden relative">
+<div class="absolute top-0 right-0 w-64 h-64 bg-primary/10 blur-[100px] -mr-32 -mt-32"></div>
+<div class="absolute bottom-0 left-0 w-64 h-64 bg-secondary-container/10 blur-[100px] -ml-32 -mb-32"></div>
+<h2 class="font-headline-md text-[32px] md:text-[40px] mb-6">Ready to ship your next big thing?</h2>
+<p class="font-body-base text-on-surface-variant mb-10 max-w-xl mx-auto">Join thousands of developers building the future with Rudra AI. No credit card required.</p>
+<div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+<button class="bg-primary text-on-primary font-bold px-8 py-3 rounded-lg hover:opacity-90 active:scale-95 transition-all">Start Coding Free</button>
+<button class="text-on-surface font-medium px-8 py-3 hover:bg-surface-container-high rounded-lg transition-all">Chat with Sales</button>
+</div>
+</div>
+</section>
+</main>
+<!-- Footer -->
+<footer class="border-t border-outline-variant bg-background">
+<div class="flex flex-col md:flex-row justify-between items-center w-full px-margin-desktop py-12 gap-8">
+<div class="flex flex-col items-center md:items-start gap-4">
+<span class="font-headline-md text-headline-md text-primary">Rudra AI</span>
+<p class="font-label-sm text-label-sm text-on-surface-variant text-center md:text-left">© 2024 Rudra AI Inc. Built for the future of engineering.</p>
+</div>
+<div class="flex flex-wrap justify-center gap-8">
+<a class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#">Privacy</a>
+<a class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#">Terms</a>
+<a class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#">Security</a>
+<a class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#">Status</a>
+</div>
+</div>
+</footer>
+<script>
+        // Micro-interaction for feature cards
+        document.querySelectorAll('.glass-card').forEach(card => {
+            card.addEventListener('mouseenter', () => {
+                const icon = card.querySelector('.material-symbols-outlined');
+                if (icon) {
+                    icon.style.transform = 'scale(1.1) rotate(5deg)';
+                    icon.style.transition = 'transform 0.3s ease';
+                }
+            });
+            card.addEventListener('mouseleave', () => {
+                const icon = card.querySelector('.material-symbols-outlined');
+                if (icon) {
+                    icon.style.transform = 'scale(1) rotate(0deg)';
+                }
+            });
+        });
+    </script>
+</body></html>
